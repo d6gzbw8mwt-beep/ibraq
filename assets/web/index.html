@@ -1067,7 +1067,7 @@ function goBack() {
 window.addEventListener('popstate', () => { if (closeViewer()) return; if (closeChatSearch()) return; if (!S.me) return; goBack(); if (navStack.length || $('#modal').innerHTML) { try { history.pushState({}, ''); } catch (e) {} } });
 function openLink(link) {
   if (!link) return; const [k, id] = [link.slice(0, link.indexOf(':')), link.slice(link.indexOf(':') + 1)];
-  if (k === 'chat') go('chat', {id}); else if (k === 'task') go('task', {id}); else if (k === 'post') go('post', {id}); else if (k === 'view') go(id);
+  if (k === 'chat') go('chat', {id}); else if (k === 'task') go('task', {id}); else if (k === 'post') go('post', {id}); else if (k === 'view') go(id); else if (k === 'rep') go('shiftRep', {id});
 }
 
 /* ---------------- النوافذ المنبثقة ---------------- */
@@ -1236,6 +1236,7 @@ VIEWS.home = () => {
         <p class="sm" style="margin:6px 0 0">اليوم (${esc(gName(dutyGroup()))}): ${td && td.r ? '✓ مرفوع — ' + repFields().map(l => `${esc(l)} ${td.r.counts ? td.r.counts[l] ?? '—' : '—'}`).join(' • ') : '⏳ لم يُرفع بعد'}</p>${nw ? `<p class="sm" style="margin:4px 0 0;color:var(--p)"><b>${nw} تقرير جديد بانتظار اطلاعك</b></p>` : ''}<div class="mu sm" style="margin-top:6px">اضغط لعرض الجدول وتصديره Excel ‹</div></div>`; })() : ''}
     ${isDeputy(me) && !isMgr(me) ? '<div class="notice info">أنت مكلّف حالياً بصلاحيات وكيل المدير: الاطلاع والتوجيه واتخاذ الإجراء والإحالة.</div>' : ''}
     <div class="row" style="gap:8px;margin-bottom:12px">${stats.slice(0, 3).join('')}</div>
+    ${(() => { const xs = myOpenRepDirs(); return xs.length ? `<div class="sec-title">📌 توجيهات على التقارير مطلوب إجراؤها (${xs.length})</div>${xs.slice(0, 5).map(({r, x}) => `<div class="card task directive" data-act="go" data-v="shiftRep" data-id="${esc(r.id)}" style="cursor:pointer;padding:10px 12px"><div class="row between"><b class="sm">${esc(r.title)}</b><span class="mu sm">${fmtDT(x.ts)}</span></div><div style="margin-top:4px">${x.type === 'save' ? '📁 ' : '📌 '}${esc(x.text)}</div><div class="mu sm">من ${esc(uname(x.by))} • اضغط لكتابة الإجراء</div></div>`).join('')}` : ''; })()}
     ${myToday.length ? `<div class="sec-title">📌 مطلوب منك اليوم (${myToday.length})</div>${myToday.map(taskCard).join('')}` : ''}
     ${assigned.length ? `<div class="sec-title">↪️ محال إليك لاتخاذ إجراء (${assigned.length})</div>${assigned.map(p => postCard(p)).join('')}` : ''}
     ${newPosts.length ? `<div class="sec-title">📤 مرفوعات الوجبات بانتظار اطلاعك (${newPosts.length})</div>${newPosts.slice(0, 6).map(p => postCard(p)).join('')}` : ''}
@@ -1592,7 +1593,7 @@ VIEWS.chat = () => {
     const fw = m.fwd ? `<div class="fwd">${IC('fwd')} ${m.directive ? 'توجيه' : 'محوّلة'}${m.fwdFrom ? ' • من ' + esc(m.fwdFrom) : ''}</div>` : '';
     const dv = m.directive ? `<div class="dir"><b>📌 التوجيه:</b> ${esc(m.directive)}</div>` : '';
     const qt = m.replyTo ? `<div class="quote" data-act="jumpTo" data-mid="${esc(m.replyTo.id)}"><b>${m.replyTo.by === me.id ? 'أنت' : esc(uname(m.replyTo.by))}</b>${esc(m.replyTo.text || '')}</div>` : '';
-    return sep + `<div class="msg ${mine ? 'me' : 'ot'}" data-key="${esc(m.id || m.ts)}" data-mid="${esc(m.id || '')}" data-chat="${esc(id)}">${!mine && isG ? `<div class="who">${esc(uname(m.by))}</div>` : ''}${fw}${qt}${dv}${attHTML(m)}${m.text ? esc(m.text) : ''}${sg}<span class="tm">${fmtTime(m.ts)}</span></div>`;
+    return sep + `<div class="msg ${mine ? 'me' : 'ot'}" data-key="${esc(m.id || m.ts)}" data-mid="${esc(m.id || '')}" data-chat="${esc(id)}">${!mine && isG ? `<div class="who">${esc(uname(m.by))}</div>` : ''}${fw}${qt}${dv}${attHTML(m)}${m.text ? esc(m.text) : ''}${m.repId ? `<button class="sgbtn" data-act="go" data-v="shiftRep" data-id="${esc(m.repId)}">📄 فتح التقرير والطباعة</button>` : ''}${sg}<span class="tm">${fmtTime(m.ts)}</span></div>`;
   }).join('');
   const sub = isG ? (groupMembers(g).length + ' أعضاء + المدير والإدارة والمتابعة') : roleLabel(user(other));
   return {
@@ -2265,7 +2266,7 @@ A.fwdPick = d => {
 };
 async function forwardTo(chatId, m, dtext) {
   const me = S.me; if (!chatAccess(chatId)) throw new Error('لا تملك صلاحية لهذه المحادثة');
-  const keep = ['type', 'fileId', 'fileName', 'fileType', 'fileSize', 'kind'];
+  const keep = ['type', 'fileId', 'fileName', 'fileType', 'fileSize', 'kind', 'repId'];
   const data = {chatId, by: me.id, text: m.text || '', ts: now(), fwd: true, fwdFrom: m.fwdFrom || uname(m.by)};
   keep.forEach(k => { if (m[k] != null) data[k] = m[k]; }); if (!data.type || data.type === 'sys') data.type = 'text';
   if (dtext) data.directive = dtext;
@@ -2406,7 +2407,7 @@ VIEWS.shiftTable = () => {
 VIEWS.shiftRep = () => {
   const me = S.me; const r = S.reports.find(x => x.id === S.params.id);
   if (!r) return {title: 'التقرير', back: true, html: '<div class="empty">التقرير غير موجود</div>'};
-  const allowed = canShiftTable(me) || r.by === me.id || (me.type === 'shift' && +me.group === +r.group);
+  const allowed = canShiftTable(me) || r.by === me.id || (me.type === 'shift' && +me.group === +r.group) || (r.sharedWith || []).includes(me.id);
   if (!allowed) return {title: 'غير مسموح', back: true, html: ''};
   if (canShiftTable(me) && !(r.seenBy || []).includes(me.id)) setTimeout(() => B.update('reports', r.id, {seenBy: [...new Set([...(r.seenBy || []), me.id])]}).catch(() => {}), 0);
   const F = repFields();
@@ -2419,32 +2420,146 @@ VIEWS.shiftRep = () => {
     </div>
     <div class="sec-title">المرفقات (${(r.files || []).length})</div>
     ${(r.files || []).length ? `<div class="card ratt">${(r.files || []).map(f => kindOf(f.fileType || '') === 'image' ? `<div class="att"><img data-fid="${esc(f.fileId)}" data-k="image" alt=""></div>` : `<button class="btn sec full" style="justify-content:flex-start;margin:4px 0" data-act="openFile" data-id="${esc(f.fileId)}">${/pdf/i.test(f.fileType || '') || /\.pdf$/i.test(f.fileName || '') ? '📕' : '📎'} ${esc(f.fileName || 'ملف')} ${f.fileSize ? '<span class="mu sm">(' + fsize(f.fileSize) + ')</span>' : ''}</button>`).join('')}<p class="mu sm" style="margin:6px 0 0">اضغط على المرفق لفتحه.</p></div>` : '<div class="empty" style="padding:12px">لا توجد مرفقات</div>'}
-    ${canShiftTable(me) ? `<button class="btn full big" style="margin:4px 0 12px;background:var(--a)" data-act="repDirect" data-id="${esc(r.id)}">📌 توجيه هذا التقرير</button>` : ''}
-    ${ds.length ? `<div class="sec-title">التوجيهات (${ds.length})</div>${ds.slice().sort((a, b) => b.ts - a.ts).map(x => `<div class="card task directive" style="padding:10px 12px"><div class="row between"><b class="sm">${esc(uname(x.by))}</b><span class="mu sm">${fmtDT(x.ts)}</span></div><div style="white-space:pre-wrap;margin-top:4px">📌 ${esc(x.text)}</div><div class="mu sm" style="margin-top:4px">إلى: ${esc((x.to || []).join('، '))}</div></div>`).join('')}` : ''}`};
+    <button class="btn full big" style="margin:4px 0 8px" data-act="repPdf" data-id="${esc(r.id)}">🖨️ طباعة / حفظ PDF مرتب</button>
+    ${canShiftTable(me) ? `<div class="row" style="gap:8px;margin-bottom:12px"><button class="btn grow big" style="background:var(--a)" data-act="repDirect" data-id="${esc(r.id)}">📌 توجيه</button><button class="btn sec grow big" data-act="repDirect" data-mode="ref" data-id="${esc(r.id)}">↪️ إحالة</button></div>` : ''}
+    ${canShiftTable(me) && ds.some(x => x.status === 'done' && x.type !== 'save') && !ds.some(x => x.type === 'save') ? `<button class="btn sec full" style="margin-bottom:12px" data-act="repSave" data-id="${esc(r.id)}">📁 إحالة لمسؤول الإدارة للحفظ</button>` : ''}
+    ${ds.length ? `<div class="sec-title">التوجيهات والإحالات (${ds.length})</div>${ds.slice().sort((a, b) => b.ts - a.ts).map(x => {
+      const st = x.status === 'open' ? '<span class="tag pend">⏳ بانتظار الإجراء</span>' : x.status === 'done' ? `<span class="tag done">✓ ${x.type === 'save' ? 'تم الحفظ' : 'تم إجراء اللازم'}</span>` : '';
+      const mine = x.status === 'open' && isDirFor(me, x);
+      return `<div class="card task ${x.status === 'done' ? 'isdone' : 'directive'}" style="padding:10px 12px;${mine ? 'border:2px solid var(--a)' : ''}"><div class="row between"><b class="sm">${esc(uname(x.by))}</b><span class="mu sm">${fmtDT(x.ts)}</span></div>
+        <div style="white-space:pre-wrap;margin-top:4px">${x.type === 'ref' ? '↪️ إحالة: ' : x.type === 'save' ? '📁 ' : '📌 '}${esc(x.text)}</div>
+        <div class="row between wrap" style="margin-top:4px;gap:4px"><span class="mu sm">إلى: ${esc((x.to || []).join('، '))}</span>${st}</div>
+        ${x.status === 'done' ? `<div class="notice" style="background:var(--okl);color:var(--ok);margin:8px 0 0"><b>${esc(uname(x.doneBy))}</b> • ${fmtDT(x.doneTs)}<div style="white-space:pre-wrap;color:#111">${esc(x.doneText || '')}</div></div>${x.doneFile ? attHTML(x.doneFile) : ''}` : ''}
+        ${mine ? `<button class="btn ok full" style="margin-top:8px" data-act="dirDone" data-id="${esc(r.id)}" data-x="${esc(x.id)}">${x.type === 'save' ? '📁 تأكيد الحفظ' : '✓ كتابة الإجراء — تم إجراء اللازم'}</button>` : ''}
+      </div>`; }).join('')}` : ''}`};
 };
+// من هو المطلوب منه تنفيذ التوجيه
+const dirTargetsOf = x => x.targets || [];
+function isDirFor(me, x) {
+  return dirTargetsOf(x).some(t => (t.t === 'usr' && t.id === me.id) || (t.t === 'grp' && me.type === 'shift' && +me.group === +t.id) || (t.t === 'sec' && inSec(me, t.id)) || (t.t === 'head' && inSec(me, t.id) && !!me.head));
+}
+const targetName = t => t.t === 'usr' ? uname(t.id) : t.t === 'grp' ? gName(+t.id) : t.t === 'sec' ? 'قسم ' + (allSections()[t.id] || t.id) : 'مسؤول قسم ' + (allSections()[t.id] || t.id);
+function myOpenRepDirs() { const me = S.me; const out = []; S.reports.forEach(r => (r.directives || []).forEach(x => { if (x.status === 'open' && isDirFor(me, x)) out.push({r, x}); })); return out.sort((a, b) => b.x.ts - a.x.ts); }
 A.repDirect = d => {
-  const r = S.reports.find(x => x.id === d.id); if (!r) return; const me = S.me;
-  const chats = myChats(); const have = new Set(chats.map(c => c.id));
-  const people = S.users.filter(u => u.id !== me.id && u.active !== false && !have.has(dmId(me.id, u.id))).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
-  const row = (id, name, sub, av) => `<label><input type="checkbox" name="t" value="${esc(id)}" data-n="${esc(name)}"><div class="av">${av}</div><div class="grow"><b>${esc(name)}</b>${sub ? `<div class="mu sm">${esc(sub)}</div>` : ''}</div></label>`;
-  openModal('توجيه التقرير', `
-    <label class="f">نص التوجيه</label><textarea class="in" name="dir" required placeholder="اكتب المطلوب… مثلاً: للمتابعة ومعالجة التوقف فوراً"></textarea>
-    <label class="chk" style="margin-top:8px"><input type="checkbox" name="withFiles" checked> إرسال المرفقات مع التوجيه</label>
-    <label class="f">إلى (شخص واحد أو أكثر)</label><input class="in" id="dmq" placeholder="بحث…">
-    <div class="tpick list">${chats.map(c => row(c.id, c.name, c.group ? 'محادثة جماعية' : roleLabel(user(c.other)), c.group ? IC('groups') : esc(initials(c.name)))).join('')}
-    ${people.map(u => row(dmId(me.id, u.id), u.name, roleLabel(u), esc(initials(u.name)))).join('')}</div>`, async (fd, f) => {
-    const ts = fd.getAll('t'); if (!ts.length) throw new Error('اختر شخصاً أو محادثة واحدة على الأقل');
-    const dtext = String(fd.get('dir') || '').trim(); if (!dtext) throw new Error('اكتب نص التوجيه');
-    const names = ts.map(t => (f.querySelector(`input[name=t][value="${CSS.escape(t)}"]`) || {}).dataset?.n || t);
+  const r = S.reports.find(x => x.id === d.id); if (!r) return; const me = S.me; const ref = d.mode === 'ref';
+  const secs = allSections();
+  const row = (val, name, sub, av) => `<label><input type="checkbox" name="t" value="${esc(val)}"><div class="av">${av}</div><div class="grow"><b>${esc(name)}</b>${sub ? `<div class="mu sm">${esc(sub)}</div>` : ''}</div></label>`;
+  const people = S.users.filter(u => u.id !== me.id && u.active !== false).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+  openModal(ref ? 'إحالة التقرير' : 'توجيه التقرير', `
+    ${ref ? `<label class="f">ملاحظة الإحالة (اختياري)</label><textarea class="in" name="dir" placeholder="مثلاً: للاطلاع والحفظ"></textarea>` : `<label class="f">نص التوجيه</label><textarea class="in" name="dir" required placeholder="اكتب المطلوب… مثلاً: اتخاذ اللازم ومعالجة التوقف"></textarea>
+    <label class="chk" style="margin-top:8px"><input type="checkbox" name="needAct" checked> يُطلب منهم كتابة الإجراء المتخذ والضغط على «تم»</label>`}
+    <label class="chk"><input type="checkbox" name="withFiles" checked> إرسال المرفقات مع التقرير</label>
+    <input class="in" id="dmq" placeholder="بحث…" style="margin-top:8px">
+    <div class="tpick list">
+      <div class="sec-title" style="margin:8px 4px 2px">الأقسام</div>${Object.entries(secs).map(([k, n]) => row('sec:' + k, 'قسم ' + n, S.users.filter(u => inSec(u, k)).length + ' موظف', '🏢')).join('')}
+      <div class="sec-title" style="margin:8px 4px 2px">الوجبات</div>${GROUPS.map(g => row('grp:' + g, gName(g), groupMembers(g).map(u => u.name).join('، '), IC('groups'))).join('')}
+      <div class="sec-title" style="margin:8px 4px 2px">الأشخاص</div>${people.map(u => row('usr:' + u.id, u.name, roleLabel(u), esc(initials(u.name)))).join('')}
+    </div>`, async fd => {
+    const vals = fd.getAll('t'); if (!vals.length) throw new Error('اختر قسماً أو وجبة أو شخصاً واحداً على الأقل');
+    const dtext = String(fd.get('dir') || '').trim(); if (!dtext && !ref) throw new Error('اكتب نص التوجيه');
+    const targets = vals.map(v => { const k = v.indexOf(':'); return {t: v.slice(0, k), id: v.slice(k + 1)}; });
+    const needAct = !ref && !!fd.get('needAct');
     const F = repFields();
-    const summary = `📝 ${r.title}\n` + F.map(l => `• ${l}: ${r.counts && r.counts[l] != null ? r.counts[l] : '—'}`).join('\n') + Object.entries(r.texts || {}).map(([k, v]) => `\n\n${k}:\n${v}`).join('');
-    for (const t of ts) {
-      await forwardTo(t, {text: summary, by: r.by, type: 'text'}, dtext);
-      if (fd.get('withFiles')) for (const a of r.files || []) await forwardTo(t, {text: '', by: r.by, type: kindOf(a.fileType || '') === 'image' ? 'image' : 'file', fileId: a.fileId, fileName: a.fileName, fileType: a.fileType, fileSize: a.fileSize});
+    const summary = `📝 ${r.title}\n` + F.map(l => `• ${l}: ${r.counts && r.counts[l] != null ? r.counts[l] : '—'}`).join('\n') + Object.entries(r.texts || {}).map(([k, v]) => `\n\n${k}:\n${v}`).join('') + (ref && dtext ? `\n\n↪️ ${dtext}` : '') + (needAct ? '\n\n⚠️ مطلوب: اتخاذ الإجراء وكتابته داخل التقرير ثم الضغط على «تم إجراء اللازم»' : '');
+    const share = new Set(r.sharedWith || []); const label = ref ? '↪️ إحالة تقرير' : '📌 توجيه على تقرير';
+    for (const t of targets) {
+      let chatId = null;
+      if (t.t === 'usr') { share.add(t.id); chatId = dmId(me.id, t.id); }
+      else if (t.t === 'grp') { groupMembers(+t.id).forEach(u => share.add(u.id)); chatId = 'g' + t.id; }
+      else { S.users.filter(u => inSec(u, t.id)).forEach(u => share.add(u.id)); await notify('sec:' + t.id, `${label} من ${me.name}: ${dtext || r.title}`.slice(0, 140), {link: 'rep:' + r.id, urgent: !ref}); }
+      if (chatId) {
+        await forwardTo(chatId, {text: summary, by: r.by, type: 'text', repId: r.id}, ref ? '' : dtext);
+        if (fd.get('withFiles')) for (const a of r.files || []) await forwardTo(chatId, {text: '', by: r.by, type: kindOf(a.fileType || '') === 'image' ? 'image' : 'file', fileId: a.fileId, fileName: a.fileName, fileType: a.fileType, fileSize: a.fileSize});
+      }
     }
-    await B.update('reports', r.id, {directives: [...(r.directives || []), {by: me.id, text: dtext, to: names, ts: now()}], seenBy: [...new Set([...(r.seenBy || []), me.id])]});
-    Snd.play('send'); toast(ts.length > 1 ? `تم التوجيه إلى ${ts.length}` : 'تم التوجيه ✓');
-  }, 'إرسال التوجيه');
+    const x = {id: uid(), by: me.id, text: dtext || '—', to: targets.map(targetName), targets, ts: now(), type: ref ? 'ref' : 'dir', status: needAct ? 'open' : 'info'};
+    await B.update('reports', r.id, {directives: [...(r.directives || []), x], sharedWith: [...share], seenBy: [...new Set([...(r.seenBy || []), me.id])]});
+    Snd.play('send'); toast(ref ? 'تمت الإحالة ✓' : 'تم التوجيه ✓');
+  }, ref ? 'إحالة' : 'إرسال التوجيه');
+};
+// المستلم يكتب الإجراء المتخذ ويضغط «تم»
+A.dirDone = d => {
+  const r = S.reports.find(x => x.id === d.id); if (!r) return; const x = (r.directives || []).find(y => y.id === d.x); if (!x) return;
+  const save = x.type === 'save';
+  openModal(save ? 'تأكيد الحفظ' : 'تم إجراء اللازم', `<div class="notice info" style="margin:0 0 8px">${save ? '📁' : '📌'} ${esc(x.text)}</div><label class="f">${save ? 'ملاحظة (رقم الملف / مكان الحفظ) — اختياري' : 'الإجراء المتخذ'}</label><textarea class="in" name="act" ${save ? '' : 'required'} placeholder="${save ? 'مثلاً: حُفظ في إضبارة المواقف 2026' : 'اكتب شنو الإجراء اللي اتخذتوه…'}"></textarea><label class="f">إرفاق صورة أو ملف (اختياري)</label><input class="in" type="file" name="file">`, async fd => {
+    const act = String(fd.get('act') || '').trim(); if (!act && !save) throw new Error('اكتب الإجراء المتخذ');
+    const file = fd.get('file'); const att = file && file.size ? await uploadAtt(file) : {}; delete att.kind;
+    const cur = S.reports.find(y => y.id === r.id) || r;
+    const dirs = (cur.directives || []).map(y => y.id === x.id ? {...y, status: 'done', doneBy: S.me.id, doneText: act || 'تم الحفظ', doneTs: now(), ...(att.fileId ? {doneFile: att} : {})} : y);
+    await B.update('reports', r.id, {directives: dirs});
+    await notify('u:' + x.by, `${save ? '📁 تم حفظ' : '✅ تم إجراء اللازم على'} ${r.title} — ${S.me.name}: ${act || 'تم الحفظ'}`.slice(0, 160), {link: 'rep:' + r.id, urgent: !save});
+    Snd.play('send'); toast(save ? 'تم تأكيد الحفظ ✓' : 'تم إبلاغ المدير بإجراء اللازم ✓');
+  }, save ? 'تم الحفظ' : '✓ تم إجراء اللازم');
+};
+// إحالة نهائية لمسؤول قسم الإدارة للحفظ
+A.repSave = async d => {
+  const r = S.reports.find(x => x.id === d.id); if (!r) return;
+  if (!(await ask('إحالة التقرير مع آخر إجراء إلى مسؤول قسم الإدارة للحفظ؟', 'إحالة للحفظ', false))) return;
+  const last = (r.directives || []).filter(x => x.status === 'done' && x.type !== 'save').sort((a, b) => b.doneTs - a.doneTs)[0];
+  const text = 'للحفظ' + (last ? ` — آخر إجراء: ${last.doneText}` : '');
+  const x = {id: uid(), by: S.me.id, text, to: [targetName({t: 'head', id: 'admin'})], targets: [{t: 'head', id: 'admin'}], ts: now(), type: 'save', status: 'open'};
+  const share = new Set(r.sharedWith || []); S.users.filter(u => inSec(u, 'admin') && u.head).forEach(u => share.add(u.id));
+  await B.update('reports', r.id, {directives: [...(r.directives || []), x], sharedWith: [...share]});
+  await notify('sechead:admin', `📁 ${S.me.name}: ${r.title} — ${text}`.slice(0, 160), {link: 'rep:' + r.id, urgent: true});
+  toast('تمت الإحالة للحفظ ✓');
+};
+function repPrintHTML(r) {
+  const F = repFields(); const ds = r.directives || [];
+  return `<div style="width:794px;padding:44px 50px;box-sizing:border-box;background:#fff;color:#111;direction:rtl;font-family:system-ui,'Segoe UI',Tahoma,Arial,sans-serif;font-size:15px;line-height:1.6">
+    <div style="display:flex;align-items:center;gap:16px;border-bottom:3px solid #0c5a32;padding-bottom:12px">
+      <img src="logo.png" style="width:74px;height:74px;object-fit:contain">
+      <div style="flex:1"><div style="font-size:15px;color:#0c5a32;font-weight:700">${esc(ORG)}</div><div style="font-size:22px;font-weight:800;margin-top:2px">التقرير اليومي للمناوبة</div></div>
+      <div style="text-align:left;font-size:13px;color:#444">${esc(fmtDate(r.date))}<br>${esc(gName(+r.group))}</div>
+    </div>
+    <table style="width:100%;border-collapse:collapse;margin-top:16px;font-size:14px"><tr>
+      <td style="padding:4px 0"><b>الوجبة:</b> ${esc(gName(+r.group))}</td><td><b>التاريخ:</b> ${esc(fmtDate(r.date))}</td></tr><tr>
+      <td style="padding:4px 0"><b>رفعه:</b> ${esc(uname(r.by))}</td><td><b>وقت الرفع:</b> ${esc(fmtDT(r.ts))}</td></tr></table>
+    <div style="font-weight:800;color:#0c5a32;margin:18px 0 6px;font-size:16px">أولاً: الإحصائية</div>
+    <table style="width:100%;border-collapse:collapse;font-size:15px"><tr>${F.map(l => `<th style="border:1px solid #888;background:#0c5a32;color:#fff;padding:8px 4px">${esc(l)}</th>`).join('')}</tr>
+      <tr>${F.map(l => `<td style="border:1px solid #888;text-align:center;padding:10px 4px;font-size:20px;font-weight:800">${r.counts && r.counts[l] != null ? esc(r.counts[l]) : '—'}</td>`).join('')}</tr></table>
+    <div style="font-weight:800;color:#0c5a32;margin:20px 0 6px;font-size:16px">ثانياً: التفاصيل والملاحظات</div>
+    ${Object.entries(r.texts || {}).map(([k, v]) => `<div style="margin-bottom:10px"><div style="font-weight:700">${esc(k)}:</div><div style="white-space:pre-wrap;border-inline-start:3px solid #e2a72e;padding-inline-start:10px">${esc(v)}</div></div>`).join('') || '<div style="color:#666">لا توجد ملاحظات</div>'}
+    ${ds.length ? `<div style="font-weight:800;color:#0c5a32;margin:20px 0 6px;font-size:16px">ثالثاً: التوجيهات والإحالات</div>${ds.map(x => `<div style="margin-bottom:8px"><b>${esc(uname(x.by))}</b> — ${esc(fmtDT(x.ts))} — ${x.type === 'ref' ? 'إحالة' : 'توجيه'}: ${esc(x.text)}<br><span style="color:#555;font-size:13px">إلى: ${esc((x.to || []).join('، '))}</span></div>`).join('')}` : ''}
+    <div style="margin-top:18px;font-size:13px;color:#444">المرفقات: ${(r.files || []).length ? (r.files || []).length + ' (مطبوعة في الصفحات التالية)' : 'لا يوجد'}</div>
+    <div style="display:flex;justify-content:space-between;margin-top:46px;font-size:14px"><div style="text-align:center;width:40%">مسؤول الوجبة<br><br>........................</div><div style="text-align:center;width:40%">اطّلع عليه<br>${esc((r.seenBy || []).map(uname).join('، ') || '........................')}</div></div>
+  </div>`;
+}
+A.repPdf = async d => {
+  const r = S.reports.find(x => x.id === d.id); if (!r) return;
+  toast('جارِ تجهيز التقرير…', {ms: 4000});
+  try {
+    if (!window.html2canvas) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+    if (!window.jspdf) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    const {jsPDF} = window.jspdf; const pdf = new jsPDF({unit: 'pt', format: 'a4'}); const PW = pdf.internal.pageSize.getWidth(), PH = pdf.internal.pageSize.getHeight();
+    const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:-10000px;top:0;z-index:-1'; box.innerHTML = repPrintHTML(r); document.body.appendChild(box);
+    await new Promise(res => { const im = box.querySelector('img'); if (!im || im.complete) res(); else { im.onload = im.onerror = res; } });
+    const cv = await html2canvas(box.firstElementChild, {scale: 2, backgroundColor: '#fff', useCORS: true}); box.remove();
+    const pxPerPt = cv.width / PW; const pageHpx = Math.floor(PH * pxPerPt); let first = true;
+    for (let y = 0; y < cv.height; y += pageHpx) {
+      const h = Math.min(pageHpx, cv.height - y); const c = document.createElement('canvas'); c.width = cv.width; c.height = h; const cx = c.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, c.width, h); cx.drawImage(cv, 0, y, cv.width, h, 0, 0, cv.width, h);
+      if (!first) pdf.addPage(); first = false; pdf.addImage(c.toDataURL('image/jpeg', .92), 'JPEG', 0, 0, PW, h / pxPerPt);
+    }
+    const addCanvasPage = (c, label) => { pdf.addPage(); const m = 28, top = label ? 46 : m; const sc = Math.min((PW - 2 * m) / c.width, (PH - top - m) / c.height); const w = c.width * sc, h = c.height * sc;
+      if (label) { const lc = document.createElement('canvas'); lc.width = 1000; lc.height = 50; const lx = lc.getContext('2d'); lx.fillStyle = '#fff'; lx.fillRect(0, 0, 1000, 50); lx.fillStyle = '#0c5a32'; lx.font = 'bold 26px system-ui, Tahoma, sans-serif'; lx.textAlign = 'right'; lx.direction = 'rtl'; lx.fillText(label, 990, 34); pdf.addImage(lc.toDataURL('image/png'), 'PNG', m, 12, PW - 2 * m, (PW - 2 * m) * 50 / 1000); }
+      pdf.addImage(c.toDataURL('image/jpeg', .9), 'JPEG', (PW - w) / 2, top, w, h); };
+    let n = 0;
+    for (const a of r.files || []) {
+      n++; const label = `مرفق ${n}: ${a.fileName || ''}`;
+      try {
+        const f = await fileURL(a.fileId);
+        if (/^image\//.test(a.fileType || f.type || '')) {
+          const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = f.url; });
+          const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext('2d').drawImage(img, 0, 0); addCanvasPage(c, label);
+        } else if (/pdf/i.test(a.fileType || f.type || '') || /\.pdf$/i.test(a.fileName || '')) {
+          if (!window.pdfjsLib) { await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'); pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'; }
+          const doc = await pdfjsLib.getDocument({data: new Uint8Array(await (await fetch(f.url)).arrayBuffer())}).promise;
+          for (let i = 1; i <= doc.numPages; i++) { const pg = await doc.getPage(i); const vp = pg.getViewport({scale: 1.6}); const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height; await pg.render({canvasContext: c.getContext('2d'), viewport: vp}).promise; addCanvasPage(c, i === 1 ? label : ''); }
+        }
+      } catch (e) { console.error(e); }
+    }
+    const blob = pdf.output('blob');
+    await saveBlob(blob, `تقرير ${gName(+r.group)} ${r.date}.pdf`);
+  } catch (e) { console.error(e); toast('تعذر تجهيز ملف PDF: ' + (e.message || e)); }
 };
 A.stNav = d => { const [y, m] = (S.params.ym || dutyDay().slice(0, 7)).split('-').map(Number); const n = new Date(y, m - 1 + +d.n, 1); S.params = {...S.params, ym: `${n.getFullYear()}-${pad(n.getMonth() + 1)}`}; render(); };
 A.showRep = async d => { const r = S.reports.find(x => x.id === d.id); if (!r) return; openModal(r.title, reportCard(r), null); if (actingMgr(S.me) || canShiftTable(S.me)) { if (!(r.seenBy || []).includes(S.me.id)) await B.update('reports', r.id, {seenBy: [...new Set([...(r.seenBy || []), S.me.id])]}); } };
