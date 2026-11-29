@@ -157,7 +157,8 @@ header.top .sub{font-size:12.5px;opacity:.85;margin-top:1px}
 main.enter{animation:enter .16s cubic-bezier(.2,.8,.2,1)}
 @keyframes enter{from{opacity:.55;transform:translate3d(-12px,0,0)}to{opacity:1;transform:none}}
 nav.bot{background:#fff;border-top:0;box-shadow:0 -1px 0 var(--bd)}
-nav.bot button{padding:7px 2px 8px;font-size:12px;gap:3px;color:#54656f}
+nav.bot button{padding:7px 2px 8px;font-size:12px;gap:3px;color:#54656f;min-width:0}
+nav.bot .in:has(button:nth-child(6)) button{font-size:11px}nav.bot .in:has(button:nth-child(6)) button .i{width:48px}
 nav.bot button .i{display:grid;place-items:center;width:58px;height:30px;border-radius:16px;transition:background .2s}
 nav.bot button.on{color:var(--tx);font-weight:700}
 nav.bot button.on .i{background:#d8f2df;color:var(--p)}
@@ -361,6 +362,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 /* أيقونات SVG واضحة بدل الرموز التعبيرية */
 const ICP = {
+  rep: 'M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zM9 17H7v-7h2zm4 0h-2V7h2zm4 0h-2v-4h2z',
   home: 'M12 3 2 11.5h3V21h6v-6h2v6h6v-9.5h3z',
   groups: 'M16 11a3.5 3.5 0 1 0-3.5-3.5A3.5 3.5 0 0 0 16 11zm-8 0a3 3 0 1 0-3-3 3 3 0 0 0 3 3zm0 2c-2.6 0-7 1.3-7 3.9V20h7v-3.1c0-1 .4-2.4 2.3-3.6A11 11 0 0 0 8 13zm8 0c-2.9 0-8 1.4-8 4.1V20h16v-2.9c0-2.7-5.1-4.1-8-4.1z',
   chat: 'M12 2a10 10 0 0 0-8.7 14.9L2 22l5.2-1.3A10 10 0 1 0 12 2zm-4 11.3a1.3 1.3 0 1 1 1.3-1.3A1.3 1.3 0 0 1 8 13.3zm4 0a1.3 1.3 0 1 1 1.3-1.3 1.3 1.3 0 0 1-1.3 1.3zm4 0a1.3 1.3 0 1 1 1.3-1.3 1.3 1.3 0 0 1-1.3 1.3z',
@@ -1049,7 +1051,7 @@ async function sendTo(target, text, file) {
 /* ---------------- التنقل ---------------- */
 const IN_FRAME = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
 const navStack = [];
-const TAB_ROOTS = ['home', 'groups', 'mygroup', 'chats', 'requests', 'more'];
+const TAB_ROOTS = ['home', 'shiftTable', 'reports', 'groups', 'mygroup', 'chats', 'requests', 'more'];
 function go(view, params = {}) {
   if (typeof closeChatSearch === 'function') closeChatSearch();
   if (TAB_ROOTS.includes(view)) navStack.length = 0; else navStack.push({view: S.view, params: S.params});
@@ -1138,9 +1140,10 @@ function navHTML() {
   if (isDirector(me)) { const cur = S.view === 'chat' ? 'chats' : ['profile', 'docs'].includes(S.view) ? 'more' : S.view; const un = unreadCount();
     return `<nav class="bot"><div class="in">${[['chats', IC('chat'), 'الرسائل'], ['more', IC('menu'), 'المزيد']].map(([k, i, l]) => `<button class="${cur === k ? 'on' : ''}" data-act="tab" data-v="${k}"><span class="i">${i}</span>${l}${k === 'chats' && un ? `<span class="dot">${un}</span>` : ''}</button>`).join('')}</div></nav>`; }
   const tabs = [['home', IC('home'), 'الرئيسية']];
+  if (canShiftTable(me)) tabs.push(['shiftTable', IC('rep'), 'التقارير']); else if (me.type === 'shift') tabs.push(['reports', IC('rep'), 'التقارير']);
   if (me.type === 'shift') tabs.push(['mygroup', IC('groups'), 'وجبتي']); else tabs.push(['groups', IC('groups'), 'الوجبات']);
   tabs.push(['chats', IC('chat'), 'الرسائل'], ['requests', IC('req'), 'الطلبات'], ['more', IC('menu'), 'المزيد']);
-  const rootOf = {group: me.type === 'shift' ? 'mygroup' : 'groups', task: me.type === 'shift' ? 'mygroup' : 'groups', post: me.type === 'shift' ? 'mygroup' : 'groups', chat: 'chats', search: 'chats', docs: 'more', reports: 'more', map: 'more', users: 'more', settings: 'more', profile: 'more', roster: 'more', shiftTable: 'more', shiftRep: 'more'};
+  const rootOf = {group: me.type === 'shift' ? 'mygroup' : 'groups', task: me.type === 'shift' ? 'mygroup' : 'groups', post: me.type === 'shift' ? 'mygroup' : 'groups', chat: 'chats', search: 'chats', docs: 'more', reports: 'more', map: 'more', users: 'more', settings: 'more', profile: 'more', roster: 'more', shiftTable: canShiftTable(me) ? 'shiftTable' : 'more', shiftRep: canShiftTable(me) ? 'shiftTable' : 'reports', reports: canShiftTable(me) ? 'more' : me.type === 'shift' ? 'reports' : 'more'};
   const cur = rootOf[S.view] || S.view;
   const unread = unreadCount(); const pend = S.requests.filter(r => canDecide(me, r)).length;
   return `<nav class="bot"><div class="in">${tabs.map(([k, i, l]) => `<button class="${cur === k ? 'on' : ''}" data-act="tab" data-v="${k}"><span class="i">${i}</span>${l}${k === 'chats' && unread ? `<span class="dot">${unread}</span>` : ''}${k === 'requests' && pend ? `<span class="dot">${pend}</span>` : ''}</button>`).join('')}</div></nav>`;
@@ -1698,7 +1701,7 @@ VIEWS.reports = () => {
   if (!canReports(me) && !shiftOnly) return {title: 'غير مسموح', back: true, html: ''};
   if (shiftOnly) {
     const list = S.reports.filter(r => r.kind === 'shift' && (+r.group === +me.group || r.by === me.id)).sort((a, b) => b.ts - a.ts);
-    return {title: 'تقارير وجبتي', sub: gName(+me.group), back: true, html: list.map(reportCard).join('') || '<div class="empty">لم تُرفع تقارير بعد</div>', fab: `<button class="fab" data-act="newShiftReport">📝</button>`};
+    return {title: 'تقارير وجبتي', sub: gName(+me.group), back: false, html: shiftPanel(me) + (list.length ? '<div class="sec-title">التقارير السابقة</div>' : '') + (list.map(repFeedCard).join('') || '<div class="empty">لم تُرفع تقارير بعد</div>'), fab: `<button class="fab" data-act="newShiftReport">📝</button>`};
   }
   const f = S.params.f || 'all';
   const list = S.reports.filter(r => f === 'all' || r.kind === f).sort((a, b) => b.ts - a.ts);
@@ -2382,7 +2385,7 @@ VIEWS.shiftTable = () => {
       else { const g = dutyOn(ds); const due = ds < today; items.push(`<div class="card rfeed miss" style="border-inline-start:5px solid ${GCOL[g]}"><div class="row between"><span class="tag" style="background:${GCOL[g]};color:#fff">${esc(gName(g))}</span><span class="mu sm">${fmtDate(ds)}</span></div><div class="sm" style="margin-top:6px;${due ? 'color:var(--bad)' : ''}">${due ? '❌ لم يُرفع التقرير' : '⏳ بانتظار رفع تقرير اليوم'}</div></div>`); }
     });
     const nw = reps.filter(r => !(r.seenBy || []).includes(me.id)).length;
-    return {title: 'التقارير اليومية', sub: nw ? `${nw} تقرير جديد` : 'تقارير الوجبات بالتسلسل', back: true,
+    return {title: 'التقارير اليومية', sub: nw ? `${nw} تقرير جديد` : 'تقارير الوجبات بالتسلسل', back: false,
       actions: `<button class="ib" data-act="exportShift" data-ym="${dutyDay().slice(0, 7)}" title="تصدير Excel">⬇️</button>`,
       html: seg + (items.join('') || '<div class="empty">لا توجد تقارير بعد</div>')};
   }
@@ -2390,7 +2393,7 @@ VIEWS.shiftTable = () => {
   const F = repFields(); const rows = shiftRows(ym);
   const tot = F.map(l => rows.reduce((a, x) => a + (x.r && x.r.counts ? +x.r.counts[l] || 0 : 0), 0));
   const miss = rows.filter(x => x.track && x.due && !x.r).length;
-  return {title: 'جدول التقارير اليومية', sub: `${MONTHS[mo - 1]} ${y}${miss ? ` • ${miss} يوم بدون تقرير` : ''}`, back: true,
+  return {title: 'جدول التقارير اليومية', back: false, sub: `${MONTHS[mo - 1]} ${y}${miss ? ` • ${miss} يوم بدون تقرير` : ''}`,
     actions: `<button class="ib" data-act="exportShift" data-ym="${ym}" title="تصدير Excel">⬇️</button>`,
     html: `${seg}<div class="card" style="padding:8px 10px"><div class="row between"><button class="ib2" data-act="stNav" data-n="-1">›</button><b>${MONTHS[mo - 1]} ${y}</b><button class="ib2" data-act="stNav" data-n="1">‹</button></div></div>
     <div class="card" style="padding:0;overflow:auto"><table class="t xl"><thead><tr><th>التاريخ</th><th>الوجبة</th>${F.map(l => `<th>${esc(l)}</th>`).join('')}<th>رفعه</th></tr></thead><tbody>
