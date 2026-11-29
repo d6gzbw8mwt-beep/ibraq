@@ -62,6 +62,10 @@ nav.bot button.on{color:var(--p);font-weight:700}
 .cd .gb{font-size:9.5px;color:#fff;border-radius:6px;padding:1px 4px;white-space:nowrap}.cd .tdot{position:absolute;top:4px;left:5px;width:6px;height:6px;border-radius:50%;background:var(--a)}
 .lg{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:4px;vertical-align:middle}
 .sres{padding:10px 12px;cursor:pointer}.sres mark{background:#ffe58a;color:inherit;border-radius:3px;padding:0 1px}
+.spanel{border:2px solid var(--a)}.btn.big{padding:14px 18px;font-size:16px;border-radius:14px}
+.fab.rpt{width:auto;padding:0 18px;border-radius:28px;font-size:20px;display:flex;align-items:center;gap:6px;background:var(--p)}.fab.rpt span{font-size:15px;font-weight:700}
+table.xl{width:100%;border-collapse:collapse;font-size:13.5px}table.xl th,table.xl td{border:1px solid var(--bd);padding:7px 6px;text-align:center;white-space:nowrap}table.xl th{background:var(--p);color:#fff;font-weight:600}table.xl tfoot td{background:var(--pl)}table.xl td.n{font-variant-numeric:tabular-nums}table.xl tr.miss td{background:#fdecea;color:var(--bad)}
+table.rform td{padding:6px 4px;border:0}table.rform input{text-align:center;font-size:17px;font-weight:700}
 .tag.urgent{background:var(--badl);color:var(--bad)} .tag.directive{background:var(--al);color:var(--warn)}
 .tag.circular{background:#ede7f6;color:#5e35b1} .tag.done{background:var(--okl);color:var(--ok)}
 .tag.pend{background:#fff4d6;color:#8a6100} .tag.off{background:#eee;color:#777}
@@ -589,6 +593,7 @@ function notifFor(n, me) {
   if (t === 'all') return true;
   if (t === 'u:' + me.id) return true;
   if (t === 'role:manager') return actingMgr(me);
+  if (t.startsWith('sechead:')) return inSec(me, t.slice(8)) && !!me.head && !actingMgr(me);
   if (t.startsWith('sec:')) return inSec(me, t.slice(4)) || isMgr(me);
   if (/^g\d$/.test(t)) return me.type === 'shift' && +me.group === +t.slice(1);
   return false;
@@ -1093,6 +1098,7 @@ function doRender() {
     ${v.chat ? '' : navHTML()}${v.fab || ''}`;
   document.body.classList.toggle('chatmode', !!v.chat); setVVH();
   if (app.dataset.shell !== '1' || wasFresh) { app.innerHTML = html; app.dataset.shell = '1'; } else morph(app, html);
+  if (S.me.type === 'shift' && !actingMgr(S.me) && ['home', 'mygroup'].includes(S.view) && !$('.fab', app)) app.insertAdjacentHTML('beforeend', `<button class="fab rpt" data-act="newShiftReport">📝<span>تقرير</span></button>`);
   if (wasFresh && !TAB_ROOTS.includes(S.view) || S.navAnim) { const mn = $('#main'); if (mn) mn.classList.add('enter'); }
   S.navAnim = false;
   Object.entries(keep).forEach(([id, val]) => { const el = document.getElementById(id); if (el) el.value = val; });
@@ -1108,7 +1114,7 @@ function navHTML() {
   const tabs = [['home', IC('home'), 'الرئيسية']];
   if (me.type === 'shift') tabs.push(['mygroup', IC('groups'), 'وجبتي']); else tabs.push(['groups', IC('groups'), 'الوجبات']);
   tabs.push(['chats', IC('chat'), 'الرسائل'], ['requests', IC('req'), 'الطلبات'], ['more', IC('menu'), 'المزيد']);
-  const rootOf = {group: me.type === 'shift' ? 'mygroup' : 'groups', task: me.type === 'shift' ? 'mygroup' : 'groups', post: me.type === 'shift' ? 'mygroup' : 'groups', chat: 'chats', search: 'chats', docs: 'more', reports: 'more', map: 'more', users: 'more', settings: 'more', profile: 'more', roster: 'more'};
+  const rootOf = {group: me.type === 'shift' ? 'mygroup' : 'groups', task: me.type === 'shift' ? 'mygroup' : 'groups', post: me.type === 'shift' ? 'mygroup' : 'groups', chat: 'chats', search: 'chats', docs: 'more', reports: 'more', map: 'more', users: 'more', settings: 'more', profile: 'more', roster: 'more', shiftTable: 'more'};
   const cur = rootOf[S.view] || S.view;
   const unread = unreadCount(); const pend = S.requests.filter(r => canDecide(me, r)).length;
   return `<nav class="bot"><div class="in">${tabs.map(([k, i, l]) => `<button class="${cur === k ? 'on' : ''}" data-act="tab" data-v="${k}"><span class="i">${i}</span>${l}${k === 'chats' && unread ? `<span class="dot">${unread}</span>` : ''}${k === 'requests' && pend ? `<span class="dot">${pend}</span>` : ''}</button>`).join('')}</div></nav>`;
@@ -1177,7 +1183,7 @@ VIEWS.home = () => {
   if (me.type === 'shift') stats.push(`<div class="stat" data-act="tab" data-v="mygroup"><div class="n">${myOpen}</div><div class="sm">مهام مفتوحة</div></div>`);
   if (canApprove(me)) stats.push(`<div class="stat" data-act="tab" data-v="groups"><div class="n">${pendTasks}</div><div class="sm">بانتظار التثبيت</div></div>`);
   if (pendReq || canHR(me)) stats.push(`<div class="stat" data-act="tab" data-v="requests"><div class="n">${pendReq}</div><div class="sm">طلبات للموافقة</div></div>`);
-  if (actingMgr(me)) stats.push(`<div class="stat" data-act="go" data-v="reports"><div class="n">${newReports}</div><div class="sm">مواقف جديدة</div></div>`);
+  if (actingMgr(me)) stats.push(`<div class="stat" data-act="go" data-v="reports"><div class="n">${newReports}</div><div class="sm">تقارير ومواقف جديدة</div></div>`);
   stats.push(`<div class="stat" data-act="tab" data-v="chats"><div class="n">${unreadCount()}</div><div class="sm">محادثات غير مقروءة</div></div>`);
   return {
     title: APP, sub: ORG + ' • ' + roleLabel(me),
@@ -1195,6 +1201,10 @@ VIEWS.home = () => {
       <p class="mu sm" style="margin:6px 0 0">${esc(dutyText(me))}</p>
       ${duty ? `<p class="sm" style="margin:4px 0 0;color:var(--ok)">${esc(Geo.status || 'الموقع يُشارَك مع الإدارة أثناء الدوام')}${Geo.last ? ' — آخر تحديث ' + ago(Geo.last.ts) : ''}</p>` : ''}
     </div>`}
+    ${me.type === 'shift' && !actingMgr(me) ? shiftPanel(me) : ''}
+    ${canShiftTable(me) ? (() => { const rows = shiftRows(dutyDay().slice(0, 7)).concat(dutyDay().slice(8) <= '07' ? shiftRows(ymd(new Date(Date.now() - 10 * 864e5)).slice(0, 7)) : []); const miss = rows.filter(x => x.track && x.due && !x.r).length; const nw = S.reports.filter(r => r.kind === 'shift' && !(r.seenBy || []).includes(me.id)).length; const td = rows.find(x => x.date === dutyDay());
+      return `<div class="card spanel" data-act="go" data-v="shiftTable" style="cursor:pointer"><div class="row between"><h3 style="margin:0">📊 التقارير اليومية</h3>${miss ? `<span class="tag urgent">${miss} يوم بدون تقرير</span>` : '<span class="tag done">منتظمة</span>'}</div>
+        <p class="sm" style="margin:6px 0 0">اليوم (${esc(gName(dutyGroup()))}): ${td && td.r ? '✓ مرفوع — ' + repFields().map(l => `${esc(l)} ${td.r.counts ? td.r.counts[l] ?? '—' : '—'}`).join(' • ') : '⏳ لم يُرفع بعد'}</p>${nw ? `<p class="sm" style="margin:4px 0 0;color:var(--p)"><b>${nw} تقرير جديد بانتظار اطلاعك</b></p>` : ''}<div class="mu sm" style="margin-top:6px">اضغط لعرض الجدول وتصديره Excel ‹</div></div>`; })() : ''}
     ${isDeputy(me) && !isMgr(me) ? '<div class="notice info">أنت مكلّف حالياً بصلاحيات وكيل المدير: الاطلاع والتوجيه واتخاذ الإجراء والإحالة.</div>' : ''}
     <div class="row" style="gap:8px;margin-bottom:12px">${stats.slice(0, 3).join('')}</div>
     ${myToday.length ? `<div class="sec-title">📌 مطلوب منك اليوم (${myToday.length})</div>${myToday.map(taskCard).join('')}` : ''}
@@ -1206,6 +1216,18 @@ VIEWS.home = () => {
   };
 };
 
+/* ---------------- تقرير المناوبة اليومي ---------------- */
+const shiftRepToday = u => S.reports.filter(r => r.kind === 'shift' && r.date === dutyDay() && (r.by === u.id || (u.type === 'shift' && +r.group === +u.group))).sort((a, b) => b.ts - a.ts)[0];
+function shiftPanel(me) {
+  const r = shiftRepToday(me); const g = +me.group; const isDuty = dutyGroup() === g;
+  const seenMgr = r && (r.seenBy || []).length;
+  return `<div class="card spanel">
+    <div class="row between"><h3 style="margin:0">📝 تقرير المناوبة اليومي</h3><span class="tag ${r ? 'done' : isDuty ? 'urgent' : 'off'}">${r ? '✓ مرفوع' : isDuty ? 'مطلوب اليوم' : 'لم يُرفع'}</span></div>
+    ${r ? `<p class="sm" style="margin:6px 0 0">رفعه <b>${esc(uname(r.by))}</b> الساعة ${fmtTime(r.ts)}${(r.files || []).length ? ` • ${(r.files || []).length} مرفق` : ''} • ${seenMgr ? '<span style="color:var(--ok)">✓ اطّلع عليه المدير</span>' : '<span class="mu">بانتظار اطلاع المدير</span>'}</p>` : `<p class="mu sm" style="margin:6px 0 0">جدول أعداد ${repFields().join('، ')} — يصل للمدير${S.settings.deputy && S.settings.deputy.active ? ' ووكيل المدير' : ''} ومسؤول قسم الإدارة. إذا ما ينرفع يوصلهم تنبيه.</p>`}
+    <button class="btn full big" style="margin-top:10px" data-act="newShiftReport">${r ? '✏️ تعديل تقرير اليوم' : '📝 رفع تقرير اليوم'}</button>
+    <div class="row" style="gap:8px;margin-top:8px"><button class="btn sec grow sm" data-act="tab" data-v="mygroup">📋 مهام وجبتي</button><button class="btn sec grow sm" data-act="go" data-v="chat" data-id="g${g}">💬 محادثة الوجبة</button><button class="btn sec grow sm" data-act="go" data-v="reports">🗂️ تقاريرنا</button></div>
+  </div>`;
+}
 function deputyCard() {
   const dp = S.settings.deputy || {}; const u = dp.userId ? user(dp.userId) : null;
   return `<div class="card"><div class="row between"><h3 style="margin:0">وكيل المدير</h3><span class="tag ${dp.active && u ? 'done' : 'off'}">${dp.active && u ? 'مفعّل' : 'مطفأ'}</span></div>
@@ -1597,6 +1619,7 @@ VIEWS.more = () => {
     <button class="btn bad full" style="margin-top:10px" data-act="logout">تسجيل الخروج</button>`};
   items.push(['docs', '📁', 'ملفي ووثائقي', 'رفع المستمسكات والوثائق المطلوبة', {u: me.id}]);
   if (canHR(me)) items.push(['docs', '🗄️', 'أوليات الموظفين', 'الوصول لوثائق جميع الموظفين', {}]);
+  if (canShiftTable(me)) items.push(['shiftTable', '📊', 'جدول التقارير اليومية', 'تقارير الوجبات اليومية وتصدير Excel', {}]);
   if (canReports(me)) items.push(['reports', '📊', 'المواقف والبريد الصادر', inSec(me, 'positions') ? 'رفع الموقف اليومي والبريد الصادر للمدير' : 'المواقف اليومية المرفوعة', {}]);
   if (canLoc(me)) items.push(['map', '📍', 'مواقع الموظفين والحضور', 'الموقع المباشر لمن هم في الدوام', {}]);
   items.push(['roster', '🗓️', 'التقويم والمناوبات', 'تقويم شهري بالوجبات والمهام', {}]);
@@ -1632,19 +1655,31 @@ VIEWS.docs = () => {
     fab: `<button class="fab" data-act="newDoc" data-u="${esc(u)}">＋</button>`};
 };
 
+const REP_KN = {daily: 'موقف يومي', outgoing: 'البريد الصادر', shift: 'تقرير مناوبة'};
+function reportCard(r) {
+  const me = S.me; const seen = (r.seenBy || []).length; const mineSeen = (r.seenBy || []).includes(me.id);
+  const sec = (t, v) => v ? `<div class="sm" style="margin-top:6px"><b>${t}:</b><div style="white-space:pre-wrap">${esc(v)}</div></div>` : '';
+  return `<div class="card ${r.kind === 'shift' ? 'task directive' : ''}">
+      <div class="row between"><span class="tag ${r.kind === 'shift' ? 'urgent' : r.kind === 'daily' ? 'directive' : ''}">${REP_KN[r.kind] || r.kind}${r.kind === 'shift' ? ' • ' + esc(gName(+r.group)) : ''}</span><span class="mu sm">${r.date ? fmtDate(r.date) : ''}</span></div>
+      <div class="b" style="margin-top:6px">${esc(r.title)}</div>${r.notes ? `<div style="white-space:pre-wrap" class="sm">${esc(r.notes)}</div>` : ''}
+      ${r.kind === 'shift' && r.counts ? `<table class="t xl" style="margin-top:8px">${Object.entries(r.counts).map(([k, v]) => `<tr><td>${esc(k)}</td><td class="n"><b>${esc(v)}</b></td></tr>`).join('')}</table>${Object.entries(r.texts || {}).map(([k, v]) => sec(k, v)).join('')}` : ''}
+      ${(r.files || []).length ? `<div class="sm" style="margin-top:8px"><b>المرفقات (${r.files.length}):</b></div>` : ''}${filesWithSign(r.files, 'report:' + r.id, actingMgr(me))}${r.signNote ? `<div class="notice info" style="margin:6px 0 0">هامش: ${esc(r.signNote)}</div>` : ''}
+      <div class="row between" style="margin-top:8px"><span class="mu sm">${esc(uname(r.by))} • ${fmtDT(r.ts)}</span>${actingMgr(me) ? (mineSeen ? '<span class="tag done">✓ اطّلعت</span>' : `<button class="btn ok sm" data-act="seenReport" data-id="${esc(r.id)}">تأشير اطلاع</button>`) : `<span class="tag ${seen ? 'done' : 'off'}">${seen ? 'اطّلع عليه المدير' : 'لم يُطّلع عليه بعد'}</span>`}</div>
+    </div>`;
+}
 VIEWS.reports = () => {
-  const me = S.me; if (!canReports(me)) return {title: 'غير مسموح', back: true, html: ''};
+  const me = S.me; const shiftOnly = !canReports(me) && me.type === 'shift';
+  if (!canReports(me) && !shiftOnly) return {title: 'غير مسموح', back: true, html: ''};
+  if (shiftOnly) {
+    const list = S.reports.filter(r => r.kind === 'shift' && (+r.group === +me.group || r.by === me.id)).sort((a, b) => b.ts - a.ts);
+    return {title: 'تقارير وجبتي', sub: gName(+me.group), back: true, html: list.map(reportCard).join('') || '<div class="empty">لم تُرفع تقارير بعد</div>', fab: `<button class="fab" data-act="newShiftReport">📝</button>`};
+  }
   const f = S.params.f || 'all';
   const list = S.reports.filter(r => f === 'all' || r.kind === f).sort((a, b) => b.ts - a.ts);
-  const KN = {daily: 'موقف يومي', outgoing: 'البريد الصادر'};
-  return {title: 'المواقف والبريد الصادر', sub: 'يرفعها قسم المواقف يومياً للمدير', back: true,
-    html: `<div class="chips">${[['all', 'الكل'], ['daily', 'المواقف اليومية'], ['outgoing', 'البريد الصادر']].map(([k, l]) => `<button class="chip ${f === k ? 'on' : ''}" data-act="filter" data-f="${k}">${l}</button>`).join('')}</div>
-    ${list.map(r => { const seen = (r.seenBy || []).length; const mineSeen = (r.seenBy || []).includes(me.id); return `<div class="card">
-      <div class="row between"><span class="tag ${r.kind === 'daily' ? 'directive' : ''}">${KN[r.kind] || r.kind}</span><span class="mu sm">${r.date ? fmtDate(r.date) : ''}</span></div>
-      <div class="b" style="margin-top:6px">${esc(r.title)}</div>${r.notes ? `<div style="white-space:pre-wrap" class="sm">${esc(r.notes)}</div>` : ''}
-      ${filesWithSign(r.files, 'report:' + r.id, actingMgr(me))}${r.signNote ? `<div class="notice info" style="margin:6px 0 0">هامش: ${esc(r.signNote)}</div>` : ''}
-      <div class="row between" style="margin-top:8px"><span class="mu sm">${esc(uname(r.by))} • ${fmtDT(r.ts)}</span>${actingMgr(me) ? (mineSeen ? '<span class="tag done">✓ اطّلعت</span>' : `<button class="btn ok sm" data-act="seenReport" data-id="${esc(r.id)}">تأشير اطلاع</button>`) : `<span class="tag ${seen ? 'done' : 'off'}">${seen ? 'اطّلع عليه المدير' : 'لم يُطّلع بعد'}</span>`}</div>
-    </div>`; }).join('') || '<div class="empty">لا توجد مواقف مرفوعة</div>'}`,
+  const KN = REP_KN;
+  return {title: 'التقارير والمواقف', sub: 'تقارير المناوبة والمواقف والبريد الصادر', back: true,
+    html: `<div class="chips">${[['all', 'الكل'], ['shift', 'تقارير المناوبة'], ['daily', 'المواقف اليومية'], ['outgoing', 'البريد الصادر']].map(([k, l]) => `<button class="chip ${f === k ? 'on' : ''}" data-act="filter" data-f="${k}">${l}</button>`).join('')}</div>
+    ${list.map(r => reportCard(r)).join('') || '<div class="empty">لا توجد تقارير مرفوعة</div>'}`,
     fab: inSec(me, 'positions') || isMgr(me) ? `<button class="fab" data-act="newReport">＋</button>` : ''};
 };
 
@@ -2207,6 +2242,108 @@ A.newDoc = d => {
 };
 A.delDoc = async d => { if (await ask('حذف الوثيقة؟')) await B.del('empdocs', d.id); };
 
+const REP_FIELDS_DEF = ['البرقيات', 'الكتب المرسلة', 'الكتب الواردة من السيطرات', 'التأييدات'];
+const REP_TEXTS_DEF = ['ما حدث خلال الوجبة', 'التوقفات', 'الإرسالات', 'الاستلامات', 'ملاحظات أخرى'];
+const repTexts = () => (Array.isArray(S.settings.repTexts) && S.settings.repTexts.length ? S.settings.repTexts : REP_TEXTS_DEF);
+const repFields = () => (Array.isArray(S.settings.repFields) && S.settings.repFields.length ? S.settings.repFields : REP_FIELDS_DEF);
+const REP_START = () => S.settings.repStart || '2026-11-29';
+const canShiftTable = u => actingMgr(u) || (inSec(u, 'admin') && !!u.head);
+A.newShiftReport = () => {
+  const me = S.me; const g = me.type === 'shift' ? +me.group : dutyGroup(); const day = dutyDay();
+  const prev = shiftRepToday(me);
+  openModal('رفع التقرير اليومي', `
+    <div class="notice info" style="margin:0 0 6px">${gName(g)} • ${fmtDate(day)}${prev ? ' • سيحلّ محل التقرير المرفوع سابقاً' : ''}</div>
+    <table class="t rform">${repFields().map((l, i) => `<tr><td><b>${esc(l)}</b></td><td style="width:110px"><input class="in" name="c${i}" type="number" inputmode="numeric" min="0" required value="${prev && prev.counts && prev.counts[l] != null ? prev.counts[l] : ''}" placeholder="0"></td></tr>`).join('')}</table>
+    ${repTexts().map((l, i) => `<label class="f">${esc(l)}</label><textarea class="in" name="t${i}" placeholder="اكتب التفاصيل… (اتركه فارغاً إذا لا يوجد)">${prev && prev.texts && prev.texts[l] ? esc(prev.texts[l]) : ''}</textarea>`).join('')}
+    <label class="f">المرفقات (صور / PDF) — اختياري</label>
+    <div class="row" style="gap:8px"><label class="btn sec grow sm" style="cursor:pointer">📷 تصوير<input type="file" name="cam" accept="image/*" capture="environment" hidden multiple></label><label class="btn sec grow sm" style="cursor:pointer">📎 اختيار ملفات<input type="file" name="files" multiple accept="image/*,application/pdf,.pdf,.xlsx,.xls,.doc,.docx" hidden></label></div>
+    <div id="srfiles" class="mu sm" style="margin-top:6px">لم تُختر مرفقات</div>`, async fd => {
+    const counts = {}; repFields().forEach((l, i) => { counts[l] = Math.max(0, parseInt(fd.get('c' + i), 10) || 0); });
+    const texts = {}; repTexts().forEach((l, i) => { const v = String(fd.get('t' + i) || '').trim(); if (v) texts[l] = v; });
+    const files = [...fd.getAll('cam'), ...fd.getAll('files')].filter(f => f && f.size); const up = prev ? [...(prev.files || [])] : [];
+    for (const f of files) { const a = await uploadAtt(f); delete a.kind; up.push(a); }
+    const r = {kind: 'shift', group: g, date: day, title: `التقرير اليومي — ${gName(g)} — ${fmtDate(day)}`, counts, texts, notes: '', files: up, by: me.id, ts: now(), seenBy: []};
+    if (prev) await B.set('reports', prev.id, r); else await B.add('reports', r);
+    const sum = repFields().map(l => `${l}: ${counts[l]}`).join('، ');
+    await notify('role:manager', `📝 التقرير اليومي — ${gName(g)}: ${sum}`, {link: 'view:shiftTable'});
+    await notify('sechead:admin', `📝 التقرير اليومي — ${gName(g)}: ${sum}`, {link: 'view:shiftTable'});
+    Snd.play('send'); toast(prev ? 'تم تحديث التقرير ✓' : 'تم رفع التقرير ووصل للمدير ✓');
+  }, prev ? 'تحديث التقرير' : 'رفع التقرير');
+  requestAnimationFrame(() => { const f = $('#mform'); if (!f) return; f.addEventListener('change', () => { const n = [...f.querySelectorAll('input[type=file]')].reduce((a, i) => a.concat([...i.files]), []); const el = $('#srfiles'); if (el) el.textContent = n.length ? n.map(x => (/pdf/i.test(x.type) ? '📕 ' : '🖼️ ') + x.name).join('، ') : 'لم تُختر مرفقات'; }); });
+};
+// صفوف جدول التقارير لشهر معيّن: كل يوم مناوبة مع وجبته وتقريرها أو غيابه
+function shiftRows(ym) {
+  const [y, mo] = ym.split('-').map(Number); const days = new Date(y, mo, 0).getDate(); const today = dutyDay(); const rows = [];
+  for (let d = 1; d <= days; d++) {
+    const ds = `${y}-${pad(mo)}-${pad(d)}`; if (ds > today) break;
+    const g = dutyOn(ds);
+    const r = S.reports.filter(x => x.kind === 'shift' && x.date === ds).sort((a, b) => b.ts - a.ts)[0];
+    rows.push({date: ds, g, r, due: ds < today, track: ds >= REP_START()});
+  }
+  return rows.reverse();
+}
+VIEWS.shiftTable = () => {
+  const me = S.me; if (!canShiftTable(me)) return {title: 'غير مسموح', back: true, html: ''};
+  const ym = S.params.ym || dutyDay().slice(0, 7); const [y, mo] = ym.split('-').map(Number);
+  const F = repFields(); const rows = shiftRows(ym);
+  const tot = F.map(l => rows.reduce((a, x) => a + (x.r && x.r.counts ? +x.r.counts[l] || 0 : 0), 0));
+  const miss = rows.filter(x => x.track && x.due && !x.r).length;
+  return {title: 'جدول التقارير اليومية', sub: `${MONTHS[mo - 1]} ${y}${miss ? ` • ${miss} يوم بدون تقرير` : ''}`, back: true,
+    actions: `<button class="ib" data-act="exportShift" data-ym="${ym}" title="تصدير Excel">⬇️</button>`,
+    html: `<div class="card" style="padding:8px 10px"><div class="row between"><button class="ib2" data-act="stNav" data-n="-1">›</button><b>${MONTHS[mo - 1]} ${y}</b><button class="ib2" data-act="stNav" data-n="1">‹</button></div></div>
+    <div class="card" style="padding:0;overflow:auto"><table class="t xl"><thead><tr><th>التاريخ</th><th>الوجبة</th>${F.map(l => `<th>${esc(l)}</th>`).join('')}<th>رفعه</th></tr></thead><tbody>
+    ${rows.map(x => x.r ? `<tr data-act="showRep" data-id="${esc(x.r.id)}" style="cursor:pointer"><td>${fmtDate(x.date)}</td><td>${esc(GN[x.g])}</td>${F.map(l => `<td class="n">${x.r.counts && x.r.counts[l] != null ? x.r.counts[l] : '—'}</td>`).join('')}<td class="sm">${esc(uname(x.r.by))}${Object.keys(x.r.texts || {}).length ? ' 📝' : ''}${(x.r.files || []).length ? ' 📎' : ''}${(x.r.seenBy || []).includes(me.id) ? '' : ' <span class="tag urgent">جديد</span>'}</td></tr>`
+      : `<tr class="${x.track && x.due ? 'miss' : ''}"><td>${fmtDate(x.date)}</td><td>${esc(GN[x.g])}</td><td colspan="${F.length + 1}">${!x.track ? '<span class="mu">—</span>' : x.due ? '❌ لم يُرفع التقرير' : '⏳ بانتظار الرفع'}</td></tr>`).join('')}
+    </tbody><tfoot><tr><td colspan="2"><b>المجموع</b></td>${tot.map(t => `<td class="n"><b>${t}</b></td>`).join('')}<td></td></tr></tfoot></table></div>
+    <p class="mu sm" style="margin:0 4px 10px">اضغط على أي يوم لعرض التقرير كاملاً بالملاحظات والمرفقات.</p>
+    ${isMgr(me) ? `<button class="btn sec full" data-act="editRepFields">⚙️ تعديل حقول التقرير</button>` : ''}`};
+};
+A.stNav = d => { const [y, m] = (S.params.ym || dutyDay().slice(0, 7)).split('-').map(Number); const n = new Date(y, m - 1 + +d.n, 1); S.params = {...S.params, ym: `${n.getFullYear()}-${pad(n.getMonth() + 1)}`}; render(); };
+A.showRep = async d => { const r = S.reports.find(x => x.id === d.id); if (!r) return; openModal(r.title, reportCard(r), null); if (actingMgr(S.me) || canShiftTable(S.me)) { if (!(r.seenBy || []).includes(S.me.id)) await B.update('reports', r.id, {seenBy: [...new Set([...(r.seenBy || []), S.me.id])]}); } };
+A.editRepFields = () => {
+  openModal('حقول التقرير اليومي', `<p class="mu sm">اكتب كل حقل بسطر. تظهر بالتقرير وبجدول Excel.</p><label class="f">حقول الأعداد</label><textarea class="in" name="f" style="min-height:120px">${esc(repFields().join('\n'))}</textarea><label class="f">حقول التفاصيل والملاحظات</label><textarea class="in" name="t" style="min-height:120px">${esc(repTexts().join('\n'))}</textarea>`, async fd => {
+    const sp = k => String(fd.get(k) || '').split('\n').map(x => x.trim()).filter(Boolean); const xs = sp('f'), ts = sp('t'); if (!xs.length && !ts.length) throw new Error('أضف حقلاً واحداً على الأقل');
+    await B.merge('settings', 'main', {repFields: xs, repTexts: ts}); toast('تم الحفظ');
+  });
+};
+A.exportShift = async d => {
+  const ym = d.ym; const F = repFields(); const rows = shiftRows(ym).slice().reverse();
+  const T = repTexts(); const head = ['التاريخ', 'الوجبة', ...F, ...T, 'رفعه', 'وقت الرفع'];
+  const data = rows.map(x => x.r ? [x.date, gName(x.g), ...F.map(l => x.r.counts && x.r.counts[l] != null ? +x.r.counts[l] : ''), ...T.map(l => (x.r.texts && x.r.texts[l]) || ''), uname(x.r.by), fmtDT(x.r.ts)] : [x.date, gName(x.g), ...F.map(() => ''), ...T.map((l, i) => i === 0 && x.track && x.due ? 'لم يُرفع التقرير' : ''), '', '']);
+  data.push(['المجموع', '', ...F.map(l => rows.reduce((a, x) => a + (x.r && x.r.counts ? +x.r.counts[l] || 0 : 0), 0)), ...T.map(() => ''), '', '']);
+  const name = `التقارير اليومية ${ym}.xlsx`;
+  try {
+    toast('جارِ تجهيز ملف Excel…', {ms: 1500});
+    if (!window.XLSX) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
+    const ws = XLSX.utils.aoa_to_sheet([head, ...data]); ws['!cols'] = head.map((h, i) => ({wch: i < 2 ? 14 : i >= 2 + F.length && i < 2 + F.length + T.length ? 40 : Math.max(10, String(h).length + 2)})); ws['!views'] = [{RTL: true}];
+    const wb = XLSX.utils.book_new(); wb.Workbook = {Views: [{RTL: true}]}; XLSX.utils.book_append_sheet(wb, ws, ym);
+    const out = XLSX.write(wb, {bookType: 'xlsx', type: 'array'});
+    await saveBlob(new Blob([out], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), name);
+  } catch (e) {
+    const csv = '﻿' + [head, ...data].map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+    await saveBlob(new Blob([csv], {type: 'text/csv'}), name.replace('.xlsx', '.csv'));
+  }
+};
+async function saveBlob(blob, name) {
+  if (Native.ok) { await Native.call('openFile', name, blob.type, await blobToB64(blob)); return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+}
+// تنبيه اليوم الذي لم يُرفع فيه التقرير (يُنشأ مرة واحدة لكل يوم)
+async function checkMissingReports() {
+  const me = S.me; if (!me || !canShiftTable(me) || !S.settingsLoaded) return;
+  const hr = +(S.settings.shiftHour ?? 8); const today = dutyDay();
+  for (let i = 1; i <= 7; i++) {
+    const d = new Date(new Date(today + 'T12:00:00').getTime() - i * 864e5); const ds = ymd(d);
+    if (ds < REP_START()) break;
+    const due = new Date(ds + 'T00:00:00'); due.setDate(due.getDate() + 1); due.setHours(hr + 1, 0, 0, 0);
+    if (now() < due.getTime()) continue;
+    if (S.reports.some(r => r.kind === 'shift' && r.date === ds)) continue;
+    const id = 'miss_' + ds; if (S.notifs.some(n => n.id === id)) continue;
+    const g = dutyOn(ds); const text = `⚠️ لم يُرفع التقرير اليومي لـ${gName(g)} ليوم ${fmtDate(ds)}`;
+    try { await B.set('notifs', id, {target: 'role:manager', text, urgent: true, link: 'view:shiftTable', by: me.id, ts: due.getTime()}); await B.set('notifs', id + '_a', {target: 'sechead:admin', text, urgent: true, link: 'view:shiftTable', by: me.id, ts: due.getTime()}); } catch (e) {}
+  }
+}
+setInterval(checkMissingReports, 10 * 60000);
 A.newReport = () => {
   openModal('رفع موقف / بريد صادر', `
     <label class="f">النوع</label><select class="in" name="kind"><option value="daily">موقف يومي إلى المدير</option><option value="outgoing">البريد الصادر اليومي</option></select>
@@ -2481,6 +2618,7 @@ function login(u) {
     firstChats = false;
   });
   setTimeout(() => { if (S.me !== u) return; myChats().filter(c => c.lastTs && now() - c.lastTs < 14 * 864e5).sort((a, b) => b.lastTs - a.lastTs).slice(0, 6).forEach(c => { try { watchMsgs(c.id); } catch (e) {} }); }, 2500);
+  setTimeout(() => { if (S.me === u) checkMissingReports(); }, 4000);
   navStack.length = 0;
   if (onDuty() && shouldBeOnDuty(u)) Geo.start(); else setTimeout(() => { if (S.me === u) Fence.sync(); }, 1500);
   autoDuty();
