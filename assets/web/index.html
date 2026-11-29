@@ -236,6 +236,13 @@ input.in,select.in,textarea.in{border-radius:12px;padding:11px 13px;background:#
 .vn .vav{width:40px;height:40px;border-radius:50%;background:var(--pl);color:var(--p);display:grid;place-items:center;flex:none}
 .vn .vav svg.ic{width:22px;height:22px}
 .msg .att img{border-radius:8px;margin:0 -5px 4px;max-width:calc(100% + 10px)}
+.msg .att img:not(.ld){width:240px;height:180px;object-fit:cover;background:linear-gradient(90deg,#e9edef,#f5f6f6,#e9edef);background-size:200% 100%}
+#msgs{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.msg.shit{background:#fff3b0!important;transition:background .3s}.msg mark{background:#ffd54f;color:inherit;border-radius:3px}
+#csbar{position:fixed;top:0;left:0;right:0;z-index:40;background:var(--p);color:#fff;display:flex;align-items:center;gap:6px;padding:calc(8px + env(safe-area-inset-top)) 8px 8px;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+#csbar input{flex:1;border:0;color:#111;background:#fff;border-radius:20px;padding:9px 14px;font-size:15px;outline:none;min-width:0}
+#csbar .cnt{font-size:13px;white-space:nowrap;min-width:52px;text-align:center}
+#csbar button{background:transparent;border:0;color:#fff;width:38px;height:38px;border-radius:50%;font-size:20px;cursor:pointer;display:grid;place-items:center}
 .sgbtn{display:flex;align-items:center;gap:6px;margin:6px 0 2px;border:0;background:var(--pl);color:var(--p);font-weight:700;font-size:13.5px;border-radius:18px;padding:7px 12px;cursor:pointer}
 .sgbtn svg.ic{width:18px;height:18px}
 .fwd{display:flex;align-items:center;gap:4px;font-size:12.5px;color:#667781;font-style:italic;margin-bottom:3px}
@@ -520,7 +527,9 @@ async function FirebaseBackend(cfg) {
       const m = await fs.collection('files').doc(id).get(); if (!m.exists) return null;
       const meta = m.data();
       const parts = await Promise.all([...Array(meta.n).keys()].map(i => fs.collection('fileChunks').doc(id + '_' + i).get()));
-      return {blob: fromB64(parts.map(p => p.data().data).join(''), meta.type), name: meta.name, type: meta.type};
+      const b64 = parts.map(p => p.data().data).join('');
+      let blob; try { blob = await (await fetch('data:' + (meta.type || 'application/octet-stream') + ';base64,' + b64)).blob(); } catch (e) { blob = fromB64(b64, meta.type); }
+      return {blob, name: meta.name, type: meta.type};
     }
   };
 }
@@ -671,13 +680,24 @@ function attHTML(o) {
   if (k === 'audio') return `<div class="att vn" data-key="vn${esc(o.fileId)}"><span class="vav">${IC('mic')}</span><button class="pb" data-act="vnPlay">${IC('play')}</button><div class="tr" data-act="vnSeek"><i></i><b></b></div><span class="du">0:00</span><audio preload="metadata" data-fid="${esc(o.fileId)}" data-k="audio" hidden></audio></div>`;
   return `<div class="att"><span class="fl" data-fid="${esc(o.fileId)}" data-k="file" data-act="openFile" data-id="${esc(o.fileId)}">${ic} ${esc(o.fileName)} ${o.fileSize ? '<span class="mu sm">(' + fsize(o.fileSize) + ')</span>' : ''}</span></div>`;
 }
+let lazyIO = null;
 function hydrate(root = document) {
+  if (!lazyIO && 'IntersectionObserver' in window) lazyIO = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { lazyIO.unobserve(e.target); hydrateOne(e.target); } }), {rootMargin: '600px 0px'});
   $$('[data-fid]:not([data-h])', root).forEach(el => {
-    el.setAttribute('data-h', '1'); const k = el.dataset.k; if (k === 'file') return;
-    if (k === 'audio') wireVN(el);
-    fileURL(el.dataset.fid).then(f => { el.src = f.url; if (k === 'image') el.onclick = () => viewImage(f.url, f.name, el.dataset.fid); })
-      .catch(() => { if (k === 'image') el.alt = 'تعذر تحميل الصورة'; });
+    el.setAttribute('data-h', '1');
+    if (lazyIO && el.tagName === 'IMG' && el.closest('#msgs') && !fileCacheReady(el.dataset.fid)) { lazyIO.observe(el); return; }
+    hydrateOne(el);
   });
+}
+const fileReady = new Set();
+const fileCacheReady = id => fileReady.has(id);
+function hydrateOne(el) {
+  {
+    const k = el.dataset.k; if (k === 'file') return;
+    if (k === 'audio') wireVN(el);
+    fileURL(el.dataset.fid).then(f => { fileReady.add(el.dataset.fid); el.src = f.url; if (k === 'image') { el.onload = () => el.classList.add('ld'); el.onclick = () => viewImage(f.url, f.name, el.dataset.fid); } })
+      .catch(() => { if (k === 'image') el.alt = 'تعذر تحميل الصورة'; });
+  }
 }
 function wireVN(au) {
   const fmt = t => isFinite(t) ? `${Math.floor(t / 60)}:${pad(Math.floor(t % 60))}` : '0:00';
@@ -1027,16 +1047,18 @@ const IN_FRAME = (() => { try { return window.self !== window.top; } catch (e) {
 const navStack = [];
 const TAB_ROOTS = ['home', 'groups', 'mygroup', 'chats', 'requests', 'more'];
 function go(view, params = {}) {
+  if (typeof closeChatSearch === 'function') closeChatSearch();
   if (TAB_ROOTS.includes(view)) navStack.length = 0; else navStack.push({view: S.view, params: S.params});
   S.view = view; S.params = params; S.fresh = true;
   if (!IN_FRAME) { try { history.pushState({d: navStack.length}, ''); } catch (e) {} }
   window.scrollTo(0, 0); render();
 }
 function goBack() {
+  if ($('#csbar')) { closeChatSearch(); return; }
   if ($('#modal').innerHTML) { closeModal(); return; }
   const p = navStack.pop() || {view: 'home', params: {}}; S.view = p.view; S.params = p.params || {}; S.fresh = true; render();
 }
-window.addEventListener('popstate', () => { if (closeViewer()) return; if (!S.me) return; goBack(); if (navStack.length || $('#modal').innerHTML) { try { history.pushState({}, ''); } catch (e) {} } });
+window.addEventListener('popstate', () => { if (closeViewer()) return; if (closeChatSearch()) return; if (!S.me) return; goBack(); if (navStack.length || $('#modal').innerHTML) { try { history.pushState({}, ''); } catch (e) {} } });
 function openLink(link) {
   if (!link) return; const [k, id] = [link.slice(0, link.indexOf(':')), link.slice(link.indexOf(':') + 1)];
   if (k === 'chat') go('chat', {id}); else if (k === 'task') go('task', {id}); else if (k === 'post') go('post', {id}); else if (k === 'view') go(id);
@@ -1099,7 +1121,7 @@ function doRender() {
   document.body.classList.toggle('chatmode', !!v.chat); setVVH();
   if (app.dataset.shell !== '1' || wasFresh) { app.innerHTML = html; app.dataset.shell = '1'; } else morph(app, html);
   if (S.me.type === 'shift' && !actingMgr(S.me) && ['home', 'mygroup'].includes(S.view) && !$('.fab', app)) app.insertAdjacentHTML('beforeend', `<button class="fab rpt" data-act="newShiftReport">📝<span>تقرير</span></button>`);
-  if (wasFresh && !TAB_ROOTS.includes(S.view) || S.navAnim) { const mn = $('#main'); if (mn) mn.classList.add('enter'); }
+  if ((wasFresh && !TAB_ROOTS.includes(S.view) && !v.chat) || S.navAnim) { const mn = $('#main'); if (mn) mn.classList.add('enter'); }
   S.navAnim = false;
   Object.entries(keep).forEach(([id, val]) => { const el = document.getElementById(id); if (el) el.value = val; });
   if (focusId) { const el = document.getElementById(focusId); if (el) { el.focus(); try { if (selS != null) el.setSelectionRange(selS, selS); } catch (e) {} } }
@@ -1570,7 +1592,7 @@ VIEWS.chat = () => {
     title: isG ? 'محادثة ' + gName(g) : uname(other), sub, back: true, chat: true,
     avatar: `<div class="hav" data-act="chatInfo" data-id="${esc(id)}">${isG ? IC('groups') : esc(initials(uname(other)))}</div>`,
     titleAct: `data-act="chatInfo" data-id="${esc(id)}"`,
-    actions: `<button class="ib" data-act="chatMenu" data-id="${esc(id)}"><svg class="ic" viewBox="0 0 24 24"><path d="M12 8a2 2 0 1 0-2-2 2 2 0 0 0 2 2zm0 2a2 2 0 1 0 2 2 2 2 0 0 0-2-2zm0 6a2 2 0 1 0 2 2 2 2 0 0 0-2-2z"/></svg></button>`,
+    actions: `<button class="ib" data-act="chatSearch" data-id="${esc(id)}" title="بحث في المحادثة"><svg class="ic" viewBox="0 0 24 24"><path d="M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 9.5 16a6.5 6.5 0 0 0 4.2-1.6l.3.3v.8l5 5 1.5-1.5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z"/></svg></button><button class="ib" data-act="chatMenu" data-id="${esc(id)}"><svg class="ic" viewBox="0 0 24 24"><path d="M12 8a2 2 0 1 0-2-2 2 2 0 0 0 2 2zm0 2a2 2 0 1 0 2 2 2 2 0 0 0-2-2zm0 6a2 2 0 1 0 2 2 2 2 0 0 0-2-2z"/></svg></button>`,
     html: `<div class="msgs ${wallClass()}" id="msgs" style="${wallStyle()}">${allMsgs.length > msgs.length ? `<div style="text-align:center;margin:6px 0 10px"><button class="chip" data-act="moreMsgs" data-id="${esc(id)}">عرض الرسائل الأقدم (${allMsgs.length - msgs.length})</button></div>` : ''}${body || '<div class="empty">ابدأ المحادثة…</div>'}</div>
       ${attChip(target)}
       ${replyBar(id)}
@@ -2043,6 +2065,53 @@ function replyBar(chat) {
 }
 A.replyMsg = d => { closeModal(); S.reply[d.chat] = d.mid; render(); setTimeout(() => { const t = $('#mtext'); if (t) t.focus(); }, 60); };
 A.cancelReply = d => { delete S.reply[d.chat]; render(); };
+const CS = {id: null, hits: [], i: -1, marks: [], t: null};
+function closeChatSearch() { const b = $('#csbar'); if (b) b.remove(); $$('.msg.shit').forEach(e => e.classList.remove('shit')); $$('#msgs mark.csm').forEach(m => m.replaceWith(document.createTextNode(m.textContent))); CS.id = null; CS.hits = []; return !!b; }
+A.chatSearch = d => {
+  closeChatSearch(); CS.id = d.id;
+  const bar = document.createElement('div'); bar.id = 'csbar';
+  bar.innerHTML = `<button data-cs="x" aria-label="إغلاق">✕</button><input type="search" placeholder="ابحث في هذه المحادثة…" enterkeyhint="search" autocomplete="off"><span class="cnt"></span><button data-cs="up" aria-label="الأقدم">⌃</button><button data-cs="dn" aria-label="الأحدث">⌄</button>`;
+  document.body.appendChild(bar);
+  const inp = $('input', bar); setTimeout(() => inp.focus(), 30);
+  inp.addEventListener('input', () => { clearTimeout(CS.t); CS.t = setTimeout(() => runChatSearch(inp.value), 150); });
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); csStep(-1); } });
+  bar.addEventListener('click', e => { const b = e.target.closest('[data-cs]'); if (!b) return; if (b.dataset.cs === 'x') closeChatSearch(); else csStep(b.dataset.cs === 'up' ? -1 : 1); });
+  try { history.pushState({cs: 1}, ''); } catch (e) {}
+};
+function runChatSearch(q) {
+  const id = CS.id; const cnt = $('#csbar .cnt'); if (!id || !cnt) return;
+  const words = tokAr(q).filter(w => w.length > 1 || /\d/.test(w));
+  $$('.msg.shit').forEach(e => e.classList.remove('shit'));
+  if (!words.length) { CS.hits = []; CS.i = -1; cnt.textContent = ''; return; }
+  const qt = words.map(w => { const st = stemAr(w); return {w, st, syn: synOf(st)}; });
+  const res = [];
+  for (const m of S.msgs[id] || []) { if (m.type === 'sys') continue; const r = scoreMsg(qt, m); if (r && r.score >= 1.4 * Math.max(1, qt.length * .6)) res.push({m, marks: r.marks}); }
+  res.sort((a, b) => a.m.ts - b.m.ts);
+  CS.hits = res; CS.i = res.length; cnt.textContent = res.length ? '' : 'لا نتائج';
+  if (res.length) csStep(-1);
+}
+function csStep(dir) {
+  const n = CS.hits.length; const cnt = $('#csbar .cnt'); if (!n) return;
+  CS.i = Math.min(n - 1, Math.max(0, CS.i + dir)); const h = CS.hits[CS.i];
+  if (cnt) cnt.textContent = `${CS.i + 1} من ${n}`;
+  let el = $(`.msg[data-mid="${CSS.escape(h.m.id)}"]`);
+  if (!el) { S.msgLim[CS.id] = 1e6; doRender(); el = $(`.msg[data-mid="${CSS.escape(h.m.id)}"]`); }
+  $$('.msg.shit').forEach(e => e.classList.remove('shit')); $$('#msgs mark.csm').forEach(m => m.replaceWith(document.createTextNode(m.textContent)));
+  if (!el) return;
+  el.classList.add('shit'); markWords(el, h.marks);
+  el.scrollIntoView({block: 'center'});
+}
+function markWords(el, marks) {
+  if (!marks.length) return;
+  const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {acceptNode: n => n.parentElement.closest('.tm,.who,button,mark') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT});
+  const nodes = []; while (tw.nextNode()) nodes.push(tw.currentNode);
+  nodes.forEach(node => {
+    const parts = node.textContent.split(/(\s+)/); let changed = false;
+    const frag = document.createDocumentFragment();
+    parts.forEach(w => { const nw = normAr(w).replace(/[^\p{L}\p{N}]/gu, ''); if (nw && marks.some(mk => nw === mk || nw.includes(mk) || (mk.includes(nw) && nw.length > 2))) { const m = document.createElement('mark'); m.className = 'csm'; m.textContent = w; frag.appendChild(m); changed = true; } else frag.appendChild(document.createTextNode(w)); });
+    if (changed) node.replaceWith(frag);
+  });
+}
 A.sqf = d => { SQ.f = d.f; $$('[data-act=sqf]').forEach(b => b.classList.toggle('on', b.dataset.f === d.f)); const r = $('#sres'); if (r) r.innerHTML = searchResultsHTML(); };
 A.openHit = d => {
   const id = d.chat; if (!S.msgs[id] && SQ.all) S.msgs[id] = SQ.all.filter(m => m.chatId === id);
