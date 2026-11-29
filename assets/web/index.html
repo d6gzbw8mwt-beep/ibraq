@@ -1621,10 +1621,10 @@ VIEWS.requests = () => {
   const me = S.me; const tab = S.params.tab || 'mine';
   const toDecide = S.requests.filter(r => canDecide(me, r));
   const canSeeAll = canHR(me);
-  let list = tab === 'mine' ? S.requests.filter(r => r.by === me.id) : tab === 'decide' ? toDecide : S.requests;
+  let list = tab === 'mine' ? S.requests.filter(r => r.by === me.id) : tab === 'decide' ? toDecide : tab === 'approved' ? S.requests.filter(r => r.status === 'approved') : S.requests;
   list = list.slice().sort((a, b) => b.ts - a.ts);
   const st = {pending: ['pend', 'قيد الانتظار'], approved: ['done', 'تمت الموافقة'], rejected: ['urgent', 'مرفوض']};
-  const chips = [['mine', 'طلباتي']]; if (toDecide.length || canSeeAll || me.head) chips.push(['decide', `للموافقة (${toDecide.length})`]); if (canSeeAll) chips.push(['all', 'كل الطلبات']);
+  const chips = [['mine', 'طلباتي']]; if (toDecide.length || canSeeAll || me.head) chips.push(['decide', `للموافقة (${toDecide.length})`]); if (canSeeAll || inSec(me, 'admin') || actingMgr(me)) chips.push(['approved', `الموافق عليها (${S.requests.filter(r => r.status === 'approved').length})`]); if (canSeeAll) chips.push(['all', 'كل الطلبات']);
   return {
     title: 'الطلبات', sub: 'إجازات وطلبات إدارية',
     html: `<div class="chips">${chips.map(([k, l]) => `<button class="chip ${tab === k ? 'on' : ''}" data-act="reqTab" data-t="${k}">${l}</button>`).join('')}</div>
@@ -1637,6 +1637,7 @@ VIEWS.requests = () => {
       ${r.note ? `<div class="notice info" style="margin:8px 0 0">ملاحظة: ${esc(r.note)}</div>` : ''}
       ${canDecide(me, r) ? `<div class="row" style="margin-top:10px;gap:6px"><button class="btn ok sm" data-act="decide" data-id="${esc(r.id)}" data-s="approved">موافقة</button><button class="btn bad sm" data-act="decide" data-id="${esc(r.id)}" data-s="rejected">رفض</button></div>` : ''}
       ${r.by === me.id && r.status === 'pending' ? `<button class="btn gh sm" style="margin-top:8px" data-act="delReq" data-id="${esc(r.id)}">سحب الطلب</button>` : ''}
+      ${canReqForm(me, r) ? `<div class="row wrap" style="margin-top:10px;gap:6px"><button class="btn sm" data-act="reqPdf" data-id="${esc(r.id)}">🖨️ استمارة PDF</button>${isDirector(me) && !r.dirSignedBy ? `<button class="btn amb sm" data-act="reqDirSign" data-id="${esc(r.id)}">✍️ توقيع مدير القسم</button>` : ''}${r.dirSignedBy ? `<span class="tag done">✍️ وقّعه مدير القسم</span>` : ''}</div>` : ''}
     </div>`).join('') || '<div class="empty">لا توجد طلبات</div>'}`,
     fab: `<button class="fab" data-act="newReq">＋</button>`
   };
@@ -1644,7 +1645,7 @@ VIEWS.requests = () => {
 
 VIEWS.more = () => {
   const me = S.me; const items = [];
-  if (isDirector(me)) return {title: 'المزيد', sub: me.name, html: `<div class="card list" style="padding:4px 12px"><div class="it" data-act="go" data-v="profile"><div class="av g" style="background:var(--pl);color:var(--p)">${IC('pen')}</div><div class="grow"><b>حسابي وتوقيعي</b><div class="mu sm">كلمة المرور والتوقيع الإلكتروني</div></div></div></div>
+  if (isDirector(me)) return {title: 'المزيد', sub: me.name, html: `${(() => { const xs = S.requests.filter(r => r.status === 'approved' && !r.dirSignedBy); return xs.length ? `<div class="sec-title">✍️ استمارات بانتظار توقيعك (${xs.length})</div>${xs.map(r => `<div class="card"><div class="row between"><b>${esc(r.type)}</b><span class="mu sm">${esc(uname(r.by))}</span></div>${r.from ? `<div class="sm mu">من ${fmtDate(r.from)} إلى ${fmtDate(r.to || r.from)}</div>` : ''}<div class="row" style="gap:6px;margin-top:8px"><button class="btn amb sm" data-act="reqDirSign" data-id="${esc(r.id)}">✍️ توقيع</button><button class="btn sec sm" data-act="reqPdf" data-id="${esc(r.id)}">🖨️ عرض الاستمارة</button></div></div>`).join('')}` : ''; })()}<div class="card list" style="padding:4px 12px"><div class="it" data-act="go" data-v="profile"><div class="av g" style="background:var(--pl);color:var(--p)">${IC('pen')}</div><div class="grow"><b>حسابي وتوقيعي</b><div class="mu sm">كلمة المرور والتوقيع الإلكتروني</div></div></div></div>
     <button class="btn gh full" data-act="enableNotif">🔔 تفعيل تنبيهات الهاتف</button>
     <button class="btn bad full" style="margin-top:10px" data-act="logout">تسجيل الخروج</button>`};
   items.push(['docs', '📁', 'ملفي ووثائقي', 'رفع المستمسكات والوثائق المطلوبة', {u: me.id}]);
@@ -1819,6 +1820,11 @@ VIEWS.settings = () => {
       <div class="row" style="gap:8px"><div class="grow"><label class="f">خط العرض</label><input class="in" id="siteLat" dir="ltr" inputmode="decimal" value="${esc(st.site && st.site.lat != null ? st.site.lat : '')}"></div><div class="grow"><label class="f">خط الطول</label><input class="in" id="siteLng" dir="ltr" inputmode="decimal" value="${esc(st.site && st.site.lng != null ? st.site.lng : '')}"></div></div>
       <label class="f">نصف قطر المنطقة</label><select class="in" id="siteR">${[50, 100, 150, 200, 300, 500, 1000].map(r => `<option value="${r}" ${+((st.site && st.site.r) || 150) === r ? 'selected' : ''}>${r} متر</option>`).join('')}</select>
       <div class="row" style="gap:8px;margin-top:14px"><button class="btn grow" data-act="saveSite">حفظ الموقع</button>${st.site ? '<button class="btn gh" style="color:var(--bad)" data-act="clearSite">إلغاء</button>' : ''}</div></div>
+    <div class="card"><h3>✍️ أسماء التواقيع في الاستمارات</h3><p class="mu sm">تظهر تحت عناوين التواقيع في استمارات الإجازات والطلبات (اختياري).</p>
+      <label class="f">مسؤول الوحدة</label><input class="in" id="signUnit" value="${esc(st.signUnit || '')}">
+      <label class="f">مدير القسم</label><input class="in" id="signDept" value="${esc(st.signDept || '')}">
+      <label class="f">مدير الهيئة</label><input class="in" id="signAuth" value="${esc(st.signAuth || '')}">
+      <button class="btn full" style="margin-top:12px" data-act="saveSigns">حفظ</button></div>
     <div class="card"><h3>دورة المناوبة</h3><p class="mu sm">كل وجبة تداوم 24 ساعة وتستريح 72 ساعة، فتتناوب الوجبات الأربع بالترتيب.</p>
       <label class="f">تاريخ مرجعي</label><input class="in" type="date" id="rotStart" value="${esc(st.rotStart || ymd(new Date()))}">
       <label class="f">الوجبة المناوبة في هذا التاريخ</label><select class="in" id="rotGroup">${GROUPS.map(g => `<option value="${g}" ${+st.rotGroup === g ? 'selected' : ''}>${gName(g)}</option>`).join('')}</select>
@@ -2307,6 +2313,7 @@ A.decide = d => {
   openModal(ok ? 'الموافقة على الطلب' : 'رفض الطلب', `<p>${esc(r.type)} — ${esc(uname(r.by))}</p><label class="f">ملاحظة (اختياري)</label><textarea class="in" name="note"></textarea>`, async fd => {
     await B.update('requests', r.id, {status: d.s, decidedBy: S.me.id, decidedTs: now(), note: fd.get('note').trim()});
     await notify('u:' + r.by, `${ok ? '✅ تمت الموافقة على' : '❌ رُفض'} طلبك: ${r.type}`, {link: 'view:requests'});
+    if (ok) await notify('sec:admin', `📄 تمت الموافقة على ${r.type} — ${uname(r.by)}${r.from ? ` (${fmtDate(r.from)} - ${fmtDate(r.to || r.from)})` : ''}. الاستمارة جاهزة للسحب PDF`, {link: 'view:requests'});
   }, ok ? 'موافقة' : 'رفض');
 };
 A.delReq = async d => { if (await ask('سحب الطلب؟')) await B.del('requests', d.id); };
@@ -2503,6 +2510,72 @@ A.repSave = async d => {
   await notify('sechead:admin', `📁 ${S.me.name}: ${r.title} — ${text}`.slice(0, 160), {link: 'rep:' + r.id, urgent: true});
   toast('تمت الإحالة للحفظ ✓');
 };
+async function pdfLibs() {
+  if (!window.html2canvas) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+  if (!window.jspdf) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+}
+async function htmlToPdf(html, pdf) {
+  await pdfLibs(); const {jsPDF} = window.jspdf; pdf = pdf || new jsPDF({unit: 'pt', format: 'a4'});
+  const PW = pdf.internal.pageSize.getWidth(), PH = pdf.internal.pageSize.getHeight();
+  const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:-10000px;top:0;z-index:-1'; box.innerHTML = html; document.body.appendChild(box);
+  await Promise.all([...box.querySelectorAll('img')].map(im => im.complete ? 0 : new Promise(res => { im.onload = im.onerror = res; })));
+  const cv = await html2canvas(box.firstElementChild, {scale: 2, backgroundColor: '#fff', useCORS: true}); box.remove();
+  const pxPerPt = cv.width / PW; const pageHpx = Math.floor(PH * pxPerPt); let first = true;
+  for (let y = 0; y < cv.height; y += pageHpx) {
+    const h = Math.min(pageHpx, cv.height - y); const c = document.createElement('canvas'); c.width = cv.width; c.height = h; const cx = c.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, c.width, h); cx.drawImage(cv, 0, y, cv.width, h, 0, 0, cv.width, h);
+    if (!first) pdf.addPage(); first = false; pdf.addImage(c.toDataURL('image/jpeg', .92), 'JPEG', 0, 0, PW, h / pxPerPt);
+  }
+  return pdf;
+}
+/* ---------------- استمارة الطلب / الإجازة PDF ---------------- */
+const reqDays = r => r.from ? Math.max(1, Math.round((new Date((r.to || r.from) + 'T12:00:00') - new Date(r.from + 'T12:00:00')) / 864e5) + 1) : '';
+const canReqForm = (me, r) => r.status === 'approved' && (r.by === me.id || actingMgr(me) || inSec(me, 'admin') || canHR(me) || isDirector(me));
+async function reqPrintHTML(r) {
+  const u = user(r.by) || {}; const st = S.settings; const appr = user(r.decidedBy);
+  let sigImg = '';
+  if (appr && appr.sigFileId) { try { const f = await fileURL(appr.sigFileId); sigImg = `<img src="${f.url}" style="max-height:70px;max-width:180px;display:block;margin:6px auto 0">`; } catch (e) {} }
+  let dSig = '';
+  if (r.dirSignedBy) { const du = user(r.dirSignedBy); if (du && du.sigFileId) { try { const f = await fileURL(du.sigFileId); dSig = `<img src="${f.url}" style="max-height:70px;max-width:180px;display:block;margin:6px auto 0">`; } catch (e) {} } }
+  const row = (k, v) => `<tr><td style="border:1px solid #999;background:#f1f6f2;padding:9px 10px;width:32%;font-weight:700">${k}</td><td style="border:1px solid #999;padding:9px 10px">${v}</td></tr>`;
+  const sigBox = (title, name, img, date) => `<div style="width:31%;text-align:center;border:1px solid #bbb;border-radius:8px;padding:10px 6px;min-height:150px"><div style="font-weight:800;color:#0c5a32">${title}</div><div style="font-size:13px;margin-top:4px">${esc(name || '')}</div>${img || '<div style="height:70px"></div>'}<div style="border-top:1px dashed #999;margin:8px 10px 0;padding-top:4px;font-size:12px;color:#555">التوقيع${date ? ' — ' + esc(date) : ''}</div></div>`;
+  return `<div style="width:794px;padding:44px 50px;box-sizing:border-box;background:#fff;color:#111;direction:rtl;font-family:system-ui,'Segoe UI',Tahoma,Arial,sans-serif;font-size:15px;line-height:1.6">
+    <div style="display:flex;align-items:center;gap:16px;border-bottom:3px solid #0c5a32;padding-bottom:12px">
+      <img src="logo.png" style="width:74px;height:74px;object-fit:contain">
+      <div style="flex:1"><div style="font-size:15px;color:#0c5a32;font-weight:700">${esc(ORG)}</div><div style="font-size:22px;font-weight:800;margin-top:2px">استمارة ${esc(r.type)}</div></div>
+      <div style="text-align:left;font-size:13px;color:#444">العدد: ${esc(String(r.id).slice(-6).toUpperCase())}<br>التاريخ: ${esc(fmtDate(ymd(new Date(r.decidedTs || r.ts))))}</div>
+    </div>
+    <table style="width:100%;border-collapse:collapse;margin-top:22px;font-size:15px">
+      ${row('اسم الموظف', esc(u.name || uname(r.by)))}
+      ${row('الصفة / القسم', esc(roleLabel(u)))}
+      ${row('نوع الطلب', esc(r.type))}
+      ${r.from ? row('مدة الإجازة', `من <b>${esc(fmtDate(r.from))}</b> إلى <b>${esc(fmtDate(r.to || r.from))}</b> — (${reqDays(r)} ${reqDays(r) === 1 ? 'يوم' : 'أيام'})`) : ''}
+      ${row('السبب / التفاصيل', `<div style="white-space:pre-wrap">${esc(r.reason || '')}</div>`)}
+      ${row('تاريخ تقديم الطلب', esc(fmtDT(r.ts)))}
+      ${row('القرار', `<b style="color:#0c7a3e">تمت الموافقة</b> — ${esc(uname(r.decidedBy))} — ${esc(fmtDT(r.decidedTs))}${r.note ? '<br>ملاحظة: ' + esc(r.note) : ''}`)}
+    </table>
+    <div style="margin-top:26px;font-size:14px">يُرجى التفضل بالاطلاع والموافقة على الطلب أعلاه وإجراء ما يلزم.</div>
+    <div style="display:flex;justify-content:space-between;gap:10px;margin-top:30px">
+      ${sigBox('مسؤول الوحدة', st.signUnit || (appr ? appr.name : ''), sigImg, r.decidedTs ? fmtDate(ymd(new Date(r.decidedTs))) : '')}
+      ${sigBox('مدير القسم', st.signDept || (r.dirSignedBy ? uname(r.dirSignedBy) : ''), dSig, r.dirSignedTs ? fmtDate(ymd(new Date(r.dirSignedTs))) : '')}
+      ${sigBox('مدير الهيئة', st.signAuth || '', '', '')}
+    </div>
+    <div style="margin-top:28px;font-size:12px;color:#666;border-top:1px solid #ddd;padding-top:8px">صادرة إلكترونياً من تطبيق ${esc(APP)} — ${esc(fmtDT(now()))}</div>
+  </div>`;
+}
+A.reqPdf = async d => {
+  const r = S.requests.find(x => x.id === d.id); if (!r) return;
+  toast('جارِ تجهيز الاستمارة…', {ms: 3000});
+  try { const pdf = await htmlToPdf(await reqPrintHTML(r)); await saveBlob(pdf.output('blob'), `استمارة ${r.type} - ${uname(r.by)}.pdf`); }
+  catch (e) { console.error(e); toast('تعذر تجهيز الاستمارة: ' + (e.message || e)); }
+};
+A.reqDirSign = async d => {
+  const r = S.requests.find(x => x.id === d.id); if (!r) return;
+  if (!S.me.sigFileId) { toast('ارسم أو ارفع توقيعك أولاً من «حسابي»'); return go('profile'); }
+  if (!(await ask('توقيع الاستمارة بصفتك مدير القسم؟', 'توقيع', false))) return;
+  await B.update('requests', r.id, {dirSignedBy: S.me.id, dirSignedTs: now()});
+  await notify('sec:admin', `✍️ وقّع ${S.me.name} (مدير القسم) على ${r.type} — ${uname(r.by)}`, {link: 'view:requests'});
+  toast('تم التوقيع ✓');
+};
 function repPrintHTML(r) {
   const F = repFields(); const ds = r.directives || [];
   return `<div style="width:794px;padding:44px 50px;box-sizing:border-box;background:#fff;color:#111;direction:rtl;font-family:system-ui,'Segoe UI',Tahoma,Arial,sans-serif;font-size:15px;line-height:1.6">
@@ -2687,6 +2760,7 @@ A.toggleUser = async d => {
   if (!(await ask(close ? `غلق حساب ${u.name}؟ لن يتمكن من الدخول.` : `إعادة فتح حساب ${u.name}؟`))) return;
   await B.update('users', u.id, {active: !close}); closeModal(); toast(close ? 'تم غلق الحساب' : 'تم فتح الحساب');
 };
+A.saveSigns = async () => { await B.merge('settings', 'main', {signUnit: $('#signUnit').value.trim(), signDept: $('#signDept').value.trim(), signAuth: $('#signAuth').value.trim()}); toast('تم الحفظ'); };
 A.siteHere = () => {
   if (!navigator.geolocation) return toast('الجهاز لا يدعم تحديد الموقع');
   toast('جارِ تحديد موقعك…');
