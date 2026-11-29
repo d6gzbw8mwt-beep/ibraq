@@ -823,8 +823,9 @@ const Geo = {
     if (!S.me) return;
     Fence.check(this.last);
     if (!onDuty()) return; // خارج الدوام: يُستخدم الموقع فقط لمعرفة الدخول للدائرة ولا يُرسل
-    if (first || now() - this.lastSent > 45000) {
-      this.lastSent = now();
+    const moved = !this.sentPos || distM(this.last, this.sentPos) > 30;
+    if (first || (moved && now() - this.lastSent > 60000) || now() - this.lastSent > 300000) {
+      this.lastSent = now(); this.sentPos = this.last;
       try { await B.set('locations', S.me.id, {...this.last, userId: S.me.id, onDuty: true}); } catch (e) {}
     }
     if (first) render();
@@ -1028,7 +1029,7 @@ async function sendTo(target, text, file) {
   text = (text || '').trim(); if (!text && !file) return;
   const [kind, id] = [target.slice(0, target.indexOf(':')), target.slice(target.indexOf(':') + 1)];
   let att = {};
-  try { if (file) { toast('جارِ رفع المرفق…', {ms: 2000}); att = await uploadAtt(file); } } catch (e) { return toast(e.message); }
+  try { if (file) { toast('جارِ رفع المرفق…', {ms: 2000}); att = await uploadAtt(file); } } catch (e) { return toast(fbErr(e), {urgent: true, ms: 9000}); }
   const me = S.me;
   if (kind === 'chat') {
     const rid = S.reply[id]; const rq = rid ? findMsg(id, rid) : null; if (rid) { delete S.reply[id]; render(); }
@@ -1880,8 +1881,10 @@ A.enableNotif = async () => {
   const p = await Notification.requestPermission(); toast(p === 'granted' ? 'تم تفعيل التنبيهات ✓' : 'لم يتم السماح بالتنبيهات');
 };
 A.logout = async () => { if (!(await ask('تسجيل الخروج؟'))) return; if (onDuty()) Geo.stop(); ls.del('dawam_session'); stopUserSubs(); S.me = null; S.view = 'home'; render(); };
-A.sendMsg = d => { const el = $('#mtext'); const text = el ? el.value : ''; const file = S.att[d.target]; if (!text.trim() && !file) return; Snd.play('send'); if (el) { el.value = ''; el.style.height = ''; el.focus(); } syncComposer(); sendTo(d.target, text, file).catch(e => toast(e.message)); };
-A.sendComment = d => { const el = $('#ctext'); const text = el ? el.value : ''; const file = S.att[d.target]; if (!text.trim() && !file) return; if (el) el.value = ''; sendTo(d.target, text, file).catch(e => toast(e.message)); };
+A.sendMsg = d => { const el = $('#mtext'); const text = el ? el.value : ''; const file = S.att[d.target]; if (!text.trim() && !file) return; Snd.play('send'); if (el) { el.value = ''; el.style.height = ''; el.focus(); } syncComposer(); sendTo(d.target, text, file).catch(e => { const t = $('#mtext'); if (t && !t.value && text) { t.value = text; syncComposer(); } toast(fbErr(e), {urgent: true, ms: 9000}); }); };
+function fbErr(e) { const c = (e && (e.code || '')) + ' ' + (e && e.message || ''); if (/resource-exhausted|quota/i.test(c)) return '⚠️ انتهت الحصة اليومية المجانية لقاعدة البيانات، لذلك لم تُرسل الرسالة. ترجع تلقائياً الساعة 11 صباحاً، أو بترقية خطة Firebase.'; if (/permission-denied/i.test(c)) return '⚠️ قاعدة البيانات رفضت الإرسال (صلاحيات). ' + e.message; if (/unavailable|offline|network/i.test(c)) return '⚠️ لا يوجد اتصال بالإنترنت، أعد المحاولة.'; return '⚠️ لم تُرسل الرسالة: ' + (e && e.message || e); }
+A.sendComment = d => { const el = $('#ctext'); const text = el ? el.value : ''; const file = S.att[d.target]; if (!text.trim() && !file) return; if (el) el.value = ''; sendTo(d.target, text, file).catch(e => { const t = $('#mtext'); if (t && !t.value && text) { t.value = text; syncComposer(); } toast(fbErr(e), {urgent: true, ms: 9000}); }); };
+function fbErr(e) { const c = (e && (e.code || '')) + ' ' + (e && e.message || ''); if (/resource-exhausted|quota/i.test(c)) return '⚠️ انتهت الحصة اليومية المجانية لقاعدة البيانات، لذلك لم تُرسل الرسالة. ترجع تلقائياً الساعة 11 صباحاً، أو بترقية خطة Firebase.'; if (/permission-denied/i.test(c)) return '⚠️ قاعدة البيانات رفضت الإرسال (صلاحيات). ' + e.message; if (/unavailable|offline|network/i.test(c)) return '⚠️ لا يوجد اتصال بالإنترنت، أعد المحاولة.'; return '⚠️ لم تُرسل الرسالة: ' + (e && e.message || e); }
 A.recStart = d => Rec.start(d.target);
 A.vnPlay = (d, el) => { const au = $('audio', el.closest('.vn')); if (!au) return; $$('.vn audio').forEach(a => { if (a !== au) a.pause(); }); if (au.paused) au.play().catch(() => toast('تعذر تشغيل الصوت')); else au.pause(); };
 A.vnSeek = (d, el, e) => { const au = $('audio', el.closest('.vn')); if (!au || !isFinite(au.duration)) return; const r = el.getBoundingClientRect(); let x = (e.clientX - r.left) / r.width; if (getComputedStyle(el).direction === 'rtl') x = 1 - x; au.currentTime = Math.max(0, Math.min(1, x)) * au.duration; };
