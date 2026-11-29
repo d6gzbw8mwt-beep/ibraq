@@ -1195,13 +1195,13 @@ VIEWS.home = () => {
       <div class="sm" style="opacity:.9">${groupMembers(dg).map(u => esc(u.name)).join('، ') || 'لا يوجد أعضاء'}</div>
       <div class="duty-strip" data-act="go" data-v="roster" style="cursor:pointer">${strip}</div>${mine}
     </div>
+    ${me.type === 'shift' && !actingMgr(me) ? shiftPanel(me) : ''}
     ${S.installEvt ? `<button class="btn amb full" style="margin-bottom:12px" data-act="install">📲 تثبيت التطبيق على الهاتف</button>` : ''}
     ${isMgr(me) ? deputyCard() : `<div class="card">
       <div class="row between"><h3 style="margin:0">الدوام والموقع</h3><span class="tag ${duty ? 'done' : 'off'}">${duty ? 'في الدوام' : 'خارج الدوام'}</span></div>
       <p class="mu sm" style="margin:6px 0 0">${esc(dutyText(me))}</p>
       ${duty ? `<p class="sm" style="margin:4px 0 0;color:var(--ok)">${esc(Geo.status || 'الموقع يُشارَك مع الإدارة أثناء الدوام')}${Geo.last ? ' — آخر تحديث ' + ago(Geo.last.ts) : ''}</p>` : ''}
     </div>`}
-    ${me.type === 'shift' && !actingMgr(me) ? shiftPanel(me) : ''}
     ${canShiftTable(me) ? (() => { const rows = shiftRows(dutyDay().slice(0, 7)).concat(dutyDay().slice(8) <= '07' ? shiftRows(ymd(new Date(Date.now() - 10 * 864e5)).slice(0, 7)) : []); const miss = rows.filter(x => x.track && x.due && !x.r).length; const nw = S.reports.filter(r => r.kind === 'shift' && !(r.seenBy || []).includes(me.id)).length; const td = rows.find(x => x.date === dutyDay());
       return `<div class="card spanel" data-act="go" data-v="shiftTable" style="cursor:pointer"><div class="row between"><h3 style="margin:0">📊 التقارير اليومية</h3>${miss ? `<span class="tag urgent">${miss} يوم بدون تقرير</span>` : '<span class="tag done">منتظمة</span>'}</div>
         <p class="sm" style="margin:6px 0 0">اليوم (${esc(gName(dutyGroup()))}): ${td && td.r ? '✓ مرفوع — ' + repFields().map(l => `${esc(l)} ${td.r.counts ? td.r.counts[l] ?? '—' : '—'}`).join(' • ') : '⏳ لم يُرفع بعد'}</p>${nw ? `<p class="sm" style="margin:4px 0 0;color:var(--p)"><b>${nw} تقرير جديد بانتظار اطلاعك</b></p>` : ''}<div class="mu sm" style="margin-top:6px">اضغط لعرض الجدول وتصديره Excel ‹</div></div>`; })() : ''}
