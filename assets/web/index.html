@@ -2460,7 +2460,19 @@ VIEWS.shiftTable = () => {
   if (tab === 'arch') {
     const all = S.reports.filter(forArchive).sort((a, b) => b.date.localeCompare(a.date) || b.ts - a.ts);
     const pend = all.filter(r => !isArchived(r)), done = all.filter(isArchived);
-    const card = r => `<div>${repFeedCard(r)}<div class="row" style="gap:6px;margin:-6px 0 12px">${isArchived(r) ? `<span class="tag done grow" style="text-align:center;padding:8px">📁 مؤرشف${r.archived && r.archived.no ? ' • رقم ' + esc(r.archived.no) : ''}${r.archived ? ' • ' + esc(uname(r.archived.by)) + ' ' + fmtDT(r.archived.ts) : ''}</span>` : isArchHead(me) ? `<button class="btn ok sm grow" data-act="repArchive" data-id="${esc(r.id)}">📁 حفظ وأرشفة</button>` : `<span class="tag pend grow" style="text-align:center;padding:8px">⏳ بانتظار الأرشفة من الإدارة</span>`}<button class="btn sec sm" data-act="repPdf" data-id="${esc(r.id)}">🖨️ PDF</button></div></div>`;
+    const F = repFields();
+    const full = r => { const fs = r.files || []; const imgs = fs.filter(f => kindOf(f.fileType || '') === 'image'), oth = fs.filter(f => kindOf(f.fileType || '') !== 'image'); const ub = user(r.by);
+      return `<div class="card" style="border-inline-start:5px solid ${GCOL[+r.group] || 'var(--p)'};margin-bottom:8px">
+      <div class="row between"><span class="tag" style="background:${GCOL[+r.group] || 'var(--p)'};color:#fff">${esc(gName(+r.group))}</span><span class="mu sm">${DAYS[new Date(r.date + 'T12:00:00').getDay()]} ${fmtDate(r.date)}</span></div>
+      <div class="sm" style="margin:8px 0 4px">${ub && ub.head ? 'مسؤول الوجبة' : 'رفعه'}: ${empLink(r.by)} <span class="mu">• ${fmtDT(r.ts)}</span></div>
+      <div class="rcounts">${F.map(l => `<div><b>${r.counts && r.counts[l] != null ? esc(r.counts[l]) : '—'}</b><span>${esc(l)}</span></div>`).join('')}</div>
+      ${Object.entries(r.texts || {}).map(([k, v]) => `<div class="rsec"><div class="rh">${esc(k)}</div><div style="white-space:pre-wrap">${esc(v)}</div></div>`).join('')}
+      ${(r.directives || []).length ? `<div class="mu sm" style="margin-top:6px">📌 ${(r.directives || []).length} توجيه/إحالة${(r.directives || []).filter(x => x.status === 'done').length ? ` • ${(r.directives || []).filter(x => x.status === 'done').length} منفّذ` : ''}</div>` : ''}
+      ${imgs.length ? `<div class="mgrid" style="margin-top:8px">${imgs.map(f => `<img data-fid="${esc(f.fileId)}" data-k="image" alt="">`).join('')}</div>` : ''}
+      ${oth.map(f => `<button class="btn sec full" style="justify-content:flex-start;margin:4px 0" data-act="openFile" data-id="${esc(f.fileId)}">${/pdf/i.test(f.fileType || '') || /\.pdf$/i.test(f.fileName || '') ? '📕' : '📎'} ${esc(f.fileName || 'ملف')}</button>`).join('')}
+      <button class="btn sec sm full" style="margin-top:8px" data-act="go" data-v="shiftRep" data-id="${esc(r.id)}">فتح التقرير والتوجيهات ‹</button></div>`; };
+    let lastD = '';
+    const card = r => `<div>${r.date !== lastD ? (lastD = r.date, '') : ''}${full(r)}<div class="row" style="gap:6px;margin:0 0 14px">${isArchived(r) ? `<span class="tag done grow" style="text-align:center;padding:8px">📁 مؤرشف${r.archived && r.archived.no ? ' • رقم ' + esc(r.archived.no) : ''}${r.archived ? ' • ' + esc(uname(r.archived.by)) + ' ' + fmtDT(r.archived.ts) : ''}</span>` : isArchHead(me) ? `<button class="btn ok sm grow" data-act="repArchive" data-id="${esc(r.id)}">📁 حفظ وأرشفة</button>` : `<span class="tag pend grow" style="text-align:center;padding:8px">⏳ بانتظار الأرشفة من الإدارة</span>`}<button class="btn sec sm" data-act="repPdf" data-id="${esc(r.id)}">🖨️ PDF</button></div></div>`;
     return {title: 'الحفظ والأرشفة', sub: `${pend.length} بانتظار الحفظ • ${done.length} مؤرشف`, back: false,
       html: seg + `<p class="mu sm" style="margin:4px 2px 10px">التقارير اللي اطّلع عليها المدير أو وجّه عليها تنتقل هنا حتى تحفظها الإدارة وتؤرشفها.</p>` +
         `<div class="sec-title">⏳ بانتظار الحفظ (${pend.length})</div>` + (pend.map(card).join('') || '<div class="empty" style="padding:12px">لا يوجد</div>') +
