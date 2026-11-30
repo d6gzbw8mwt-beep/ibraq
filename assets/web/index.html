@@ -2406,7 +2406,8 @@ const repFields = () => (Array.isArray(S.settings.repFields) && S.settings.repFi
 const REP_START = () => S.settings.repStart || '2026-11-29';
 const canShiftTable = u => actingMgr(u) || (inSec(u, 'admin') && !!u.head);
 const isArchHead = u => !!u && inSec(u, 'admin') && !!u.head;
-const mgrSeen = r => (r.seenBy || []).some(id => actingMgr(user(id)));
+const mgrSeen = r => !!r.mgrSeen;
+const mgrActLabel = r => { const ds = r.directives || []; const a = []; if (r.mgrSeen) a.push('👁️ اطّلع'); if (ds.some(x => x.type === 'dir')) a.push('📌 توجيه'); if (ds.some(x => x.type === 'ref')) a.push('↪️ إحالة'); if (ds.some(x => x.type === 'save')) a.push('📁 للحفظ'); return a.join(' • '); };
 const isArchived = r => !!r.archived || (r.directives || []).some(x => x.type === 'save' && x.status === 'done');
 const forArchive = r => r.kind === 'shift' && (mgrSeen(r) || (r.directives || []).length > 0);
 A.newShiftReport = () => {
@@ -2470,11 +2471,12 @@ VIEWS.shiftTable = () => {
       ${(r.directives || []).length ? `<div class="mu sm" style="margin-top:6px">📌 ${(r.directives || []).length} توجيه/إحالة${(r.directives || []).filter(x => x.status === 'done').length ? ` • ${(r.directives || []).filter(x => x.status === 'done').length} منفّذ` : ''}</div>` : ''}
       ${imgs.length ? `<div class="mgrid" style="margin-top:8px">${imgs.map(f => `<img data-fid="${esc(f.fileId)}" data-k="image" alt="">`).join('')}</div>` : ''}
       ${oth.map(f => `<button class="btn sec full" style="justify-content:flex-start;margin:4px 0" data-act="openFile" data-id="${esc(f.fileId)}">${/pdf/i.test(f.fileType || '') || /\.pdf$/i.test(f.fileName || '') ? '📕' : '📎'} ${esc(f.fileName || 'ملف')}</button>`).join('')}
+      <div class="sm" style="margin-top:8px">إجراء المدير: <b>${mgrActLabel(r)}</b>${r.mgrSeen && r.mgrSeen.note ? ` — ${esc(r.mgrSeen.note)}` : ''}</div>
       <button class="btn sec sm full" style="margin-top:8px" data-act="go" data-v="shiftRep" data-id="${esc(r.id)}">فتح التقرير والتوجيهات ‹</button></div>`; };
     let lastD = '';
-    const card = r => `<div>${r.date !== lastD ? (lastD = r.date, '') : ''}${full(r)}<div class="row" style="gap:6px;margin:0 0 14px">${isArchived(r) ? `<span class="tag done grow" style="text-align:center;padding:8px">📁 مؤرشف${r.archived && r.archived.no ? ' • رقم ' + esc(r.archived.no) : ''}${r.archived ? ' • ' + esc(uname(r.archived.by)) + ' ' + fmtDT(r.archived.ts) : ''}</span>` : isArchHead(me) ? `<button class="btn ok sm grow" data-act="repArchive" data-id="${esc(r.id)}">📁 حفظ وأرشفة</button>` : `<span class="tag pend grow" style="text-align:center;padding:8px">⏳ بانتظار الأرشفة من الإدارة</span>`}<button class="btn sec sm" data-act="repPdf" data-id="${esc(r.id)}">🖨️ PDF</button></div></div>`;
+    const card = r => `<div>${r.date !== lastD ? (lastD = r.date, '') : ''}${full(r)}<div class="row" style="gap:6px;margin:0 0 14px">${isArchived(r) ? `<span class="tag done grow" style="text-align:center;padding:8px">📁 مؤرشف${r.archived && r.archived.no ? ' • رقم ' + esc(r.archived.no) : ''}${r.archived ? ' • ' + esc(uname(r.archived.by)) + ' ' + fmtDT(r.archived.ts) : ''}</span>` : isArchHead(me) ? `<button class="btn ok sm grow" data-act="repArchive" data-id="${esc(r.id)}">✅ تأكيد الحفظ</button>` : `<span class="tag pend grow" style="text-align:center;padding:8px">⏳ بانتظار الأرشفة من الإدارة</span>`}<button class="btn sec sm" data-act="repPdf" data-id="${esc(r.id)}">🖨️ PDF</button></div></div>`;
     return {title: 'الحفظ والأرشفة', sub: `${pend.length} بانتظار الحفظ • ${done.length} مؤرشف`, back: false,
-      html: seg + `<p class="mu sm" style="margin:4px 2px 10px">التقارير اللي اطّلع عليها المدير أو وجّه عليها تنتقل هنا حتى تحفظها الإدارة وتؤرشفها.</p>` +
+      html: seg + `<p class="mu sm" style="margin:4px 2px 10px">التقارير تنتقل هنا بعد ما يتخذ المدير إجراء عليها (اطّلعت، توجيه، إحالة، أو حفظ للأرشفة)، والإدارة تؤكد حفظها.</p>` +
         `<div class="sec-title">⏳ بانتظار الحفظ (${pend.length})</div>` + (pend.map(card).join('') || '<div class="empty" style="padding:12px">لا يوجد</div>') +
         `<div class="sec-title">📁 المؤرشفة (${done.length})</div>` + (done.slice(0, 60).map(card).join('') || '<div class="empty" style="padding:12px">لا يوجد</div>')};
   }
@@ -2515,7 +2517,7 @@ VIEWS.shiftRep = () => {
   if (!r) return {title: 'التقرير', back: true, html: '<div class="empty">التقرير غير موجود</div>'};
   const allowed = canShiftTable(me) || r.by === me.id || (me.type === 'shift' && +me.group === +r.group) || (r.sharedWith || []).includes(me.id);
   if (!allowed) return {title: 'غير مسموح', back: true, html: ''};
-  if (canShiftTable(me) && !(r.seenBy || []).includes(me.id)) { const first = actingMgr(me) && !mgrSeen(r) && !(r.directives || []).length; setTimeout(() => B.update('reports', r.id, {seenBy: [...new Set([...(r.seenBy || []), me.id])]}).then(() => first && notify('sechead:admin', `📁 اطّلع ${me.name} على ${r.title} — جاهز للحفظ والأرشفة`.slice(0, 160), {link: 'rep:' + r.id})).catch(() => {}), 0); }
+  if (canShiftTable(me) && !(r.seenBy || []).includes(me.id)) setTimeout(() => B.update('reports', r.id, {seenBy: [...new Set([...(r.seenBy || []), me.id])]}).catch(() => {}), 0);
   const F = repFields();
   const ds = r.directives || [];
   return {title: 'تقرير ' + gName(+r.group), sub: fmtDate(r.date) + ' • رفعه ' + uname(r.by), back: true,
@@ -2528,9 +2530,11 @@ VIEWS.shiftRep = () => {
     <div class="sec-title">المرفقات (${(r.files || []).length})</div>
     ${(r.files || []).length ? `<div class="card ratt">${(r.files || []).map(f => kindOf(f.fileType || '') === 'image' ? `<div class="att"><img data-fid="${esc(f.fileId)}" data-k="image" alt=""></div>` : `<button class="btn sec full" style="justify-content:flex-start;margin:4px 0" data-act="openFile" data-id="${esc(f.fileId)}">${/pdf/i.test(f.fileType || '') || /\.pdf$/i.test(f.fileName || '') ? '📕' : '📎'} ${esc(f.fileName || 'ملف')} ${f.fileSize ? '<span class="mu sm">(' + fsize(f.fileSize) + ')</span>' : ''}</button>`).join('')}<p class="mu sm" style="margin:6px 0 0">اضغط على المرفق لفتحه.</p></div>` : '<div class="empty" style="padding:12px">لا توجد مرفقات</div>'}
     <button class="btn full big" style="margin:4px 0 8px" data-act="repPdf" data-id="${esc(r.id)}">🖨️ طباعة / حفظ PDF مرتب</button>
-    ${isArchived(r) ? `<div class="notice" style="background:var(--okl);color:var(--ok);margin:0 0 10px">📁 مؤرشف${r.archived ? `${r.archived.no ? ' • رقم الحفظ: <b>' + esc(r.archived.no) + '</b>' : ''} • ${esc(uname(r.archived.by))} • ${fmtDT(r.archived.ts)}${r.archived.note ? `<div style="color:#111;white-space:pre-wrap">${esc(r.archived.note)}</div>` : ''}` : ''}</div>` : isArchHead(me) && (forArchive(r) || r.kind === 'shift') ? `<button class="btn ok full big" style="margin:0 0 10px" data-act="repArchive" data-id="${esc(r.id)}">📁 حفظ وأرشفة التقرير</button>` : ''}
-    ${canShiftTable(me) ? `<div class="row" style="gap:8px;margin-bottom:12px"><button class="btn grow big" style="background:var(--a)" data-act="repDirect" data-id="${esc(r.id)}">📌 توجيه</button><button class="btn sec grow big" data-act="repDirect" data-mode="ref" data-id="${esc(r.id)}">↪️ إحالة</button></div>` : ''}
-    ${canShiftTable(me) && ds.some(x => x.status === 'done' && x.type !== 'save') && !ds.some(x => x.type === 'save') ? `<button class="btn sec full" style="margin-bottom:12px" data-act="repSave" data-id="${esc(r.id)}">📁 إحالة لمسؤول الإدارة للحفظ</button>` : ''}
+    ${isArchived(r) ? `<div class="notice" style="background:var(--okl);color:var(--ok);margin:0 0 10px">📁 تم الحفظ والأرشفة${r.archived ? `${r.archived.no ? ' • رقم الحفظ: <b>' + esc(r.archived.no) + '</b>' : ''} • ${esc(uname(r.archived.by))} • ${fmtDT(r.archived.ts)}${r.archived.note ? `<div style="color:#111;white-space:pre-wrap">${esc(r.archived.note)}</div>` : ''}` : ''}</div>` : isArchHead(me) && !actingMgr(me) ? (forArchive(r) ? `<div class="notice info" style="margin:0 0 8px">إجراء المدير: ${mgrActLabel(r)}${r.mgrSeen && r.mgrSeen.note ? ` — ${esc(r.mgrSeen.note)}` : ''}</div><button class="btn ok full big" style="margin:0 0 10px" data-act="repArchive" data-id="${esc(r.id)}">✅ تأكيد الحفظ والأرشفة</button>` : `<div class="notice" style="margin:0 0 10px">⏳ بانتظار إجراء المدير (اطّلعت، توجيه، أو حفظ للأرشفة). بعدها تقدر تحفظه.</div>`) : ''}
+    ${actingMgr(me) ? `<div class="card" style="padding:10px 12px"><div class="row between"><h3 style="margin:0">إجراء المدير</h3>${forArchive(r) ? `<span class="tag done">${mgrActLabel(r)}</span>` : '<span class="tag pend">لم يُتخذ إجراء</span>'}</div>
+      ${r.mgrSeen ? `<div class="sm" style="margin-top:6px">👁️ اطّلع ${esc(uname(r.mgrSeen.by))} • ${fmtDT(r.mgrSeen.ts)}${r.mgrSeen.note ? `<div style="white-space:pre-wrap">${esc(r.mgrSeen.note)}</div>` : ''}</div>` : ''}
+      <div class="row wrap" style="gap:8px;margin-top:10px">${!r.mgrSeen ? `<button class="btn ok grow" data-act="repSeen" data-id="${esc(r.id)}">👁️ اطّلعت</button>` : ''}<button class="btn grow" style="background:var(--a)" data-act="repDirect" data-id="${esc(r.id)}">📌 توجيه</button><button class="btn sec grow" data-act="repDirect" data-mode="ref" data-id="${esc(r.id)}">↪️ إحالة</button>${!ds.some(x => x.type === 'save') && !isArchived(r) ? `<button class="btn sec grow" data-act="repSave" data-id="${esc(r.id)}">📁 حفظ للأرشفة</button>` : ''}</div>
+      <p class="mu sm" style="margin:8px 0 0">أي إجراء منها يحوّل التقرير لمسؤول الإدارة حتى يؤكد الحفظ والأرشفة.</p></div>` : canShiftTable(me) ? `<div class="row" style="gap:8px;margin-bottom:12px"><button class="btn grow big" style="background:var(--a)" data-act="repDirect" data-id="${esc(r.id)}">📌 توجيه</button><button class="btn sec grow big" data-act="repDirect" data-mode="ref" data-id="${esc(r.id)}">↪️ إحالة</button></div>` : ''}
     ${ds.length ? `<div class="sec-title">التوجيهات والإحالات (${ds.length})</div>${ds.slice().sort((a, b) => b.ts - a.ts).map(x => {
       const st = x.status === 'open' ? '<span class="tag pend">⏳ بانتظار الإجراء</span>' : x.status === 'done' ? `<span class="tag done">✓ ${x.type === 'save' ? 'تم الحفظ' : 'تم إجراء اللازم'}</span>` : '';
       const mine = x.status === 'open' && isDirFor(me, x);
@@ -2602,17 +2606,27 @@ A.dirDone = d => {
 // إحالة نهائية لمسؤول قسم الإدارة للحفظ
 A.repArchive = d => {
   const r = S.reports.find(x => x.id === d.id); if (!r) return;
-  openModal('حفظ وأرشفة التقرير', `<p class="mu sm">${esc(r.title || '')}</p><label class="f">رقم الحفظ / الإضبارة (اختياري)</label><input class="in" name="no" placeholder="مثال: 12/2026"><label class="f">الإجراء المتخذ / ملاحظة (اختياري)</label><textarea class="in" name="note" placeholder="مثلاً: حُفظ بإضبارة التقارير اليومية"></textarea>`, async fd => {
+  if (!forArchive(r)) return toast('بانتظار إجراء المدير على التقرير أولاً', {urgent: true});
+  openModal('تأكيد الحفظ والأرشفة', `<p class="mu sm">${esc(r.title || '')}</p><label class="f">رقم الحفظ / الإضبارة (اختياري)</label><input class="in" name="no" placeholder="مثال: 12/2026"><label class="f">الإجراء المتخذ / ملاحظة (اختياري)</label><textarea class="in" name="note" placeholder="مثلاً: حُفظ بإضبارة التقارير اليومية"></textarea>`, async fd => {
     const archived = {by: S.me.id, ts: now(), no: String(fd.get('no') || '').trim(), note: String(fd.get('note') || '').trim()};
     const ds = (r.directives || []).map(x => x.type === 'save' && x.status === 'open' ? {...x, status: 'done', doneBy: S.me.id, doneTs: now(), doneText: archived.note || 'تم الحفظ'} : x);
     await B.update('reports', r.id, {archived, directives: ds});
     toast('تم الحفظ والأرشفة ✓');
     notify('role:manager', `📁 ${S.me.name} حفظ وأرشف ${r.title}${archived.no ? ' — رقم ' + archived.no : ''}`.slice(0, 160), {link: 'rep:' + r.id}).catch(() => {});
-  }, 'حفظ وأرشفة');
+  }, 'تأكيد الحفظ');
+};
+A.repSeen = d => {
+  const r = S.reports.find(x => x.id === d.id); if (!r) return;
+  openModal('اطّلعت على التقرير', `<p class="mu sm">${esc(r.title || '')}</p><label class="f">الإجراء / ملاحظة (اختياري)</label><textarea class="in" name="note" placeholder="مثلاً: اطّلعت، يُحفظ"></textarea>`, async fd => {
+    const mgrSeen = {by: S.me.id, ts: now(), note: String(fd.get('note') || '').trim()};
+    await B.update('reports', r.id, {mgrSeen, seenBy: [...new Set([...(r.seenBy || []), S.me.id])]});
+    toast('تم تأشير الاطلاع وتحويله للإدارة ✓');
+    notify('sechead:admin', `👁️ اطّلع ${S.me.name} على ${r.title}${mgrSeen.note ? ' — ' + mgrSeen.note : ''} — بانتظار تأكيد الحفظ`.slice(0, 160), {link: 'rep:' + r.id}).catch(() => {});
+  }, 'اطّلعت');
 };
 A.repSave = async d => {
   const r = S.reports.find(x => x.id === d.id); if (!r) return;
-  if (!(await ask('إحالة التقرير مع آخر إجراء إلى مسؤول قسم الإدارة للحفظ؟', 'إحالة للحفظ', false))) return;
+  if (!(await ask('تحويل التقرير إلى مسؤول قسم الإدارة للحفظ والأرشفة؟', 'حفظ للأرشفة', false))) return;
   const last = (r.directives || []).filter(x => x.status === 'done' && x.type !== 'save').sort((a, b) => b.doneTs - a.doneTs)[0];
   const text = 'للحفظ' + (last ? ` — آخر إجراء: ${last.doneText}` : '');
   const x = {id: uid(), by: S.me.id, text, to: [targetName({t: 'head', id: 'admin'})], targets: [{t: 'head', id: 'admin'}], ts: now(), type: 'save', status: 'open'};
