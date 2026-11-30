@@ -2405,10 +2405,13 @@ A.newDoc = d => {
 };
 A.delDoc = async d => { if (await ask('حذف الوثيقة؟')) await B.del('empdocs', d.id); };
 
-const REP_FIELDS_DEF = ['البرقيات', 'الكتب المرسلة', 'الكتب الواردة من السيطرات', 'التأييدات'];
+const REP_FIELDS_DEF = ['البرقيات', 'الكتب المرسلة', 'الكتب الواردة من الفروع والشركات', 'التأييدات'];
+const REP_RENAME = {'الكتب الواردة من السيطرات': 'الكتب الواردة من الفروع والشركات'};
+// التقارير القديمة: نقل الأعداد من اسم الحقل القديم للجديد (بالذاكرة فقط)
+function normReps(list) { list.forEach(r => { if (!r.counts) return; Object.entries(REP_RENAME).forEach(([o, n]) => { if (r.counts[o] != null && r.counts[n] == null) { r.counts[n] = r.counts[o]; delete r.counts[o]; } }); }); }
 const REP_TEXTS_DEF = ['ما حدث خلال الوجبة', 'التوقفات', 'الإرسالات', 'الاستلامات', 'ملاحظات أخرى'];
 const repTexts = () => (Array.isArray(S.settings.repTexts) && S.settings.repTexts.length ? S.settings.repTexts : REP_TEXTS_DEF);
-const repFields = () => (Array.isArray(S.settings.repFields) && S.settings.repFields.length ? S.settings.repFields : REP_FIELDS_DEF);
+const repFields = () => (Array.isArray(S.settings.repFields) && S.settings.repFields.length ? S.settings.repFields.map(l => REP_RENAME[l] || l) : REP_FIELDS_DEF);
 const REP_START = () => S.settings.repStart || '2026-11-29';
 const canShiftTable = u => actingMgr(u) || (inSec(u, 'admin') && !!u.head) || isArchivist(u);
 const isArchivist = u => !!u && u.active !== false && (u.perms || {}).archive === 'on';
@@ -3198,7 +3201,7 @@ function login(u) {
     const j = JSON.stringify(list); if (sig[key] === j) return; sig[key] = j;
     S[key] = list; if (extra) extra(list); if (!views || views.includes(S.view)) render();
   }));
-  w('tasks', 'tasks'); w('posts', 'posts'); w('requests', 'requests'); w('reports', 'reports'); w('empdocs', 'empdocs'); S.archive = []; S._archW = null; if (canArch(u)) archWatch();
+  w('tasks', 'tasks'); w('posts', 'posts'); w('requests', 'requests'); w('reports', 'reports', normReps); w('empdocs', 'empdocs'); S.archive = []; S._archW = null; if (canArch(u)) archWatch();
   if (canLoc(u)) { w('locations', 'locations', null, ['map']); w('attendance', 'attendance', null, ['map']); }
   w('notifs', 'notifs', list => {
     const fresh = list.filter(n => n.ts > notifSeen && n.by !== S.me.id && notifFor(n, S.me)).sort((a, b) => a.ts - b.ts);
