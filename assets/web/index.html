@@ -1254,7 +1254,7 @@ VIEWS.home = () => {
     title: APP, sub: ORG + ' • ' + roleLabel(me),
     html: `
     <div class="card hero">
-      <div class="row between"><div><div class="mu sm">مرحباً</div><div class="b" style="font-size:18px">${esc(me.name)}</div></div><div class="av" style="background:rgba(255,255,255,.2);color:#fff">${esc(initials(me.name))}</div></div>
+      <div class="row between"><div><div class="mu sm">مرحباً</div><div class="b" style="font-size:18px">${esc(me.name)}</div></div><div class="av" style="background:rgba(255,255,255,.2);color:#fff;cursor:pointer" data-act="go" data-v="profile">${avIn(me, me.name)}</div></div>
       <div style="margin-top:12px" class="mu sm">الوجبة المناوبة الآن</div>
       <div class="b" style="font-size:20px">${gName(dg)}</div>
       <div class="sm" style="opacity:.9">${groupMembers(dg).map(u => esc(u.name)).join('، ') || 'لا يوجد أعضاء'}</div>
