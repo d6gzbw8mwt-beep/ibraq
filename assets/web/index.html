@@ -52,6 +52,8 @@ nav.bot button.on{color:var(--p);font-weight:700}
 .btn[disabled]{opacity:.55;pointer-events:none}
 .fab{position:fixed;bottom:calc(76px + env(safe-area-inset-bottom));left:18px;z-index:15;width:54px;height:54px;border-radius:50%;background:var(--a);color:#fff;border:0;font-size:26px;box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer}
 @media(min-width:760px){.fab{left:calc(50% - 340px)}}
+.rfeed.rarc{background:#e3f4e8;border:1.5px solid #7cc79a}
+.rfeed.rarc .rcounts>div{background:#fff}
 .ulink{color:var(--p);text-decoration:underline;cursor:pointer}
 .tag{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11.5px;font-weight:600;background:var(--pl);color:var(--p);white-space:nowrap}
 .seg.rep{display:flex;gap:4px;flex-wrap:wrap;margin:0}.seg.rep label{flex:1;min-width:64px;text-align:center;padding:9px 4px;border-radius:10px;background:var(--bg,#f0f2f5);cursor:pointer;font-size:14px;border:1px solid transparent}.seg.rep label.on{background:var(--pl,#e6f2ea);color:var(--p);border-color:var(--p);font-weight:700}
@@ -2448,8 +2450,9 @@ function shiftRows(ym) {
 function repFeedCard(r) {
   const me = S.me; const isNew = !(r.seenBy || []).includes(me.id); const F = repFields();
   const nd = (r.directives || []).length; const nt = Object.keys(r.texts || {}).length;
-  return `<div class="card rfeed" data-act="go" data-v="shiftRep" data-id="${esc(r.id)}" style="border-inline-start:5px solid ${GCOL[+r.group] || 'var(--p)'}">
-    <div class="row between"><div class="row" style="gap:6px"><span class="tag" style="background:${GCOL[+r.group] || 'var(--p)'};color:#fff">${esc(gName(+r.group))}</span>${isNew ? '<span class="tag urgent">جديد</span>' : ''}${nd ? `<span class="tag directive">📌 ${nd} توجيه</span>` : ''}</div><span class="mu sm">${fmtDate(r.date)}</span></div>
+  const arc = isArchived(r), act = !arc && forArchive(r);
+  return `<div class="card rfeed${arc ? ' rarc' : ''}" data-act="go" data-v="shiftRep" data-id="${esc(r.id)}" style="border-inline-start:5px solid ${GCOL[+r.group] || 'var(--p)'}">
+    <div class="row between"><div class="row wrap" style="gap:6px"><span class="tag" style="background:${GCOL[+r.group] || 'var(--p)'};color:#fff">${esc(gName(+r.group))}</span>${arc ? '<span class="tag done">✅ محفوظ ومكتمل</span>' : act ? '<span class="tag pend">⏳ بانتظار تأكيد الحفظ</span>' : ''}${isNew && !arc ? '<span class="tag urgent">جديد</span>' : ''}${nd ? `<span class="tag directive">📌 ${nd} توجيه</span>` : ''}</div><span class="mu sm">${fmtDate(r.date)}</span></div>
     <div class="rcounts">${F.map(l => `<div><b>${r.counts && r.counts[l] != null ? esc(r.counts[l]) : '—'}</b><span>${esc(l)}</span></div>`).join('')}</div>
     <div class="row between"><span class="mu sm">${empLink(r.by)} • ${fmtTime(r.ts)}</span><span class="sm">${nt ? '📝 تفاصيل ' : ''}${(r.files || []).length ? `📎 ${(r.files || []).length}` : ''} ‹</span></div>
   </div>`;
@@ -2506,7 +2509,7 @@ VIEWS.shiftTable = () => {
     actions: `<button class="ib" data-act="exportShift" data-ym="${ym}" title="تصدير Excel">⬇️</button>`,
     html: `${seg}<div class="card" style="padding:8px 10px"><div class="row between"><button class="ib2" data-act="stNav" data-n="-1">›</button><b>${MONTHS[mo - 1]} ${y}</b><button class="ib2" data-act="stNav" data-n="1">‹</button></div></div>
     <div class="card" style="padding:0;overflow:auto"><table class="t xl"><thead><tr><th>التاريخ</th><th>الوجبة</th>${F.map(l => `<th>${esc(l)}</th>`).join('')}<th>رفعه</th></tr></thead><tbody>
-    ${rows.map(x => x.r ? `<tr data-act="go" data-v="shiftRep" data-id="${esc(x.r.id)}" style="cursor:pointer"><td>${fmtDate(x.date)}</td><td>${esc(GN[x.g])}</td>${F.map(l => `<td class="n">${x.r.counts && x.r.counts[l] != null ? x.r.counts[l] : '—'}</td>`).join('')}<td class="sm">${esc(uname(x.r.by))}${Object.keys(x.r.texts || {}).length ? ' 📝' : ''}${(x.r.files || []).length ? ' 📎' : ''}${(x.r.seenBy || []).includes(me.id) ? '' : ' <span class="tag urgent">جديد</span>'}</td></tr>`
+    ${rows.map(x => x.r ? `<tr data-act="go" data-v="shiftRep" data-id="${esc(x.r.id)}" style="cursor:pointer;${isArchived(x.r) ? 'background:#e3f4e8' : ''}"><td>${isArchived(x.r) ? '✅ ' : ''}${fmtDate(x.date)}</td><td>${esc(GN[x.g])}</td>${F.map(l => `<td class="n">${x.r.counts && x.r.counts[l] != null ? x.r.counts[l] : '—'}</td>`).join('')}<td class="sm">${esc(uname(x.r.by))}${Object.keys(x.r.texts || {}).length ? ' 📝' : ''}${(x.r.files || []).length ? ' 📎' : ''}${(x.r.seenBy || []).includes(me.id) ? '' : ' <span class="tag urgent">جديد</span>'}</td></tr>`
       : `<tr class="${x.track && x.due ? 'miss' : ''}"><td>${fmtDate(x.date)}</td><td>${esc(GN[x.g])}</td><td colspan="${F.length + 1}">${!x.track ? '<span class="mu">—</span>' : x.due ? '❌ لم يُرفع التقرير' : '⏳ بانتظار الرفع'}</td></tr>`).join('')}
     </tbody><tfoot><tr><td colspan="2"><b>المجموع</b></td>${tot.map(t => `<td class="n"><b>${t}</b></td>`).join('')}<td></td></tr></tfoot></table></div>
     <p class="mu sm" style="margin:0 4px 10px">اضغط على أي يوم لعرض التقرير كاملاً بالملاحظات والمرفقات.</p>
