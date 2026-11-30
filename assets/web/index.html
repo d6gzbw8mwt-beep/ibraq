@@ -52,6 +52,7 @@ nav.bot button.on{color:var(--p);font-weight:700}
 .btn[disabled]{opacity:.55;pointer-events:none}
 .fab{position:fixed;bottom:calc(76px + env(safe-area-inset-bottom));left:18px;z-index:15;width:54px;height:54px;border-radius:50%;background:var(--a);color:#fff;border:0;font-size:26px;box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer}
 @media(min-width:760px){.fab{left:calc(50% - 340px)}}
+.ulink{color:var(--p);text-decoration:underline;cursor:pointer}
 .tag{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11.5px;font-weight:600;background:var(--pl);color:var(--p);white-space:nowrap}
 .seg.rep{display:flex;gap:4px;flex-wrap:wrap;margin:0}.seg.rep label{flex:1;min-width:64px;text-align:center;padding:9px 4px;border-radius:10px;background:var(--bg,#f0f2f5);cursor:pointer;font-size:14px;border:1px solid transparent}.seg.rep label.on{background:var(--pl,#e6f2ea);color:var(--p);border-color:var(--p);font-weight:700}
 .cal{padding:10px}.calhd b{font-size:17px}.ib2{border:0;background:var(--pl);color:var(--p);width:38px;height:38px;border-radius:50%;font-size:22px;cursor:pointer}
@@ -630,6 +631,28 @@ function nextDuty(g) {
   return null;
 }
 const groupMembers = g => S.users.filter(u => u.active !== false && u.type === 'shift' && +u.group === +g);
+/* الإجازات الموافق عليها (أيام كاملة) */
+const isLeaveReq = r => r.status === 'approved' && !!r.from && /إجازة/.test(r.type || '') && !/زمنية/.test(r.type || '');
+const leavesOf = id => S.requests.filter(r => r.by === id && isLeaveReq(r)).sort((a, b) => b.from.localeCompare(a.from));
+const onLeave = (u, ds) => !!u && leavesOf(u.id).some(r => ds >= r.from && ds <= (r.to || r.from));
+/* من يحق له رفع التقرير اليومي: مسؤول الوجبة بيوم دوام وجبته، وإذا مجاز يرفعه أي عضو بالوجبة */
+function repRight(u, ds) {
+  ds = ds || dutyDay();
+  if (!u || u.type !== 'shift') return {ok: false, why: 'none'};
+  const g = +u.group;
+  if (dutyOn(ds) !== g) return {ok: false, why: 'notDuty'};
+  if (onLeave(u, ds)) return {ok: false, why: 'leave'};
+  if (u.head) return {ok: true, why: 'head'};
+  const heads = groupMembers(g).filter(x => x.head);
+  if (!heads.length) return {ok: true, why: 'noHead'};
+  const avail = heads.filter(h => !onLeave(h, ds));
+  if (!avail.length) return {ok: true, why: 'sub', heads};
+  return {ok: false, why: 'headOnly', heads: avail};
+}
+const leaveToday = u => !!u && onLeave(u, u.type === 'shift' ? dutyDay() : ymd(new Date()));
+function leaveBlock() { const me = S.me; if (!me || isMgr(me) || actingMgr(me) || !leaveToday(me)) return false; const r = leavesOf(me.id).find(x => { const d = me.type === 'shift' ? dutyDay() : ymd(new Date()); return d >= x.from && d <= (x.to || x.from); }); toast(`🌴 أنت مجاز${r ? ` لغاية ${fmtDate(r.to || r.from)}` : ''}، ما تقدر ترفع تقارير لحين رجوعك للدوام`, {urgent: true, ms: 6000}); return true; }
+const canViewEmp = (me, u) => !!me && !!u && (me.id === u.id || isMgr(me) || actingMgr(me) || canHR(me) || canShiftTable(me) || isDirector(me) || (!!me.head && me.type === 'shift' && u.type === 'shift' && +me.group === +u.group) || (!!me.head && me.type === 'morning' && u.section && u.section === me.section));
+const empLink = (id, txt) => `<b class="ulink" data-act="go" data-v="emp" data-u="${esc(id)}">${esc(txt || uname(id))}</b>`;
 
 /* ---------------- إشعارات وتنبيهات ---------------- */
 function toast(text, opts = {}) {
@@ -1127,7 +1150,7 @@ function doRender() {
     ${v.chat ? '' : navHTML()}${v.fab || ''}`;
   document.body.classList.toggle('chatmode', !!v.chat); setVVH();
   if (app.dataset.shell !== '1' || wasFresh) { app.innerHTML = html; app.dataset.shell = '1'; } else morph(app, html);
-  if (S.me.type === 'shift' && !actingMgr(S.me) && ['home', 'mygroup'].includes(S.view) && !$('.fab', app)) app.insertAdjacentHTML('beforeend', `<button class="fab rpt" data-act="newShiftReport">📝<span>تقرير</span></button>`);
+  if (S.me.type === 'shift' && !actingMgr(S.me) && ['home', 'mygroup'].includes(S.view) && !$('.fab', app) && repRight(S.me).ok) app.insertAdjacentHTML('beforeend', `<button class="fab rpt" data-act="newShiftReport">📝<span>تقرير</span></button>`);
   if ((wasFresh && !TAB_ROOTS.includes(S.view) && !v.chat) || S.navAnim) { const mn = $('#main'); if (mn) mn.classList.add('enter'); }
   S.navAnim = false;
   Object.entries(keep).forEach(([id, val]) => { const el = document.getElementById(id); if (el) el.value = val; });
@@ -1200,6 +1223,7 @@ VIEWS.home = () => {
   const strip = [0, 1, 2, 3].map(i => { const d = new Date(new Date(day + 'T12:00:00').getTime() + i * 864e5); d.setHours(+(S.settings.shiftHour ?? 8) + 1); const g = dutyGroup(d); return `<div class="${i === 0 ? 'on' : ''}">${i === 0 ? 'اليوم' : DAYS[d.getDay()]}<br><b>${GN[g]}</b></div>`; }).join('');
   let mine = '';
   if (me.type === 'shift') { const nd = nextDuty(me.group); mine = nd && nd.inDays === 0 ? `<div class="notice" style="margin:10px 0 0;background:var(--a);color:#fff">وجبتك مناوبة اليوم ✅</div>` : nd ? `<div class="mu" style="margin-top:8px">مناوبتك القادمة: <b style="color:#fff">${fmtDate(nd.date)}</b> (بعد ${nd.inDays} ${nd.inDays === 1 ? 'يوم' : 'أيام'})</div>` : ''; }
+  if (leaveToday(me) && !isMgr(me)) { const lr = leavesOf(me.id).find(x => { const d = me.type === 'shift' ? day : ymd(new Date()); return d >= x.from && d <= (x.to || x.from); }); mine += `<div class="notice" style="margin:10px 0 0">🌴 أنت مجاز${lr ? ` من ${fmtDate(lr.from)} إلى ${fmtDate(lr.to || lr.from)}` : ''}. حسابك شغال طبيعي (الطلبات والمحادثات والإجراءات)، بس التقارير ما تنرفع إلا بيوم دوامك.</div>`; }
   const duty = onDuty();
   const pendTasks = canApprove(me) ? S.tasks.filter(t => !t.approved).length : 0;
   const pendReq = S.requests.filter(r => canDecide(me, r)).length;
@@ -1250,12 +1274,15 @@ VIEWS.home = () => {
 /* ---------------- تقرير المناوبة اليومي ---------------- */
 const shiftRepToday = u => S.reports.filter(r => r.kind === 'shift' && r.date === dutyDay() && (r.by === u.id || (u.type === 'shift' && +r.group === +u.group))).sort((a, b) => b.ts - a.ts)[0];
 function shiftPanel(me) {
-  const r = shiftRepToday(me); const g = +me.group; const isDuty = dutyGroup() === g;
+  const r = shiftRepToday(me); const g = +me.group; const rr = repRight(me); const isDuty = rr.why !== 'notDuty';
   const seenMgr = r && (r.seenBy || []).length;
+  const hn = (rr.heads || []).map(h => h.name).join(' و');
+  const why = rr.why === 'notDuty' ? `📅 اليوم مو يوم دوام ${esc(gName(g))}، التقرير يرفعه ${esc(gName(dutyOn(dutyDay())))}. ترفع تقريرك بيوم مناوبتكم فقط.` : rr.why === 'leave' ? '🌴 أنت مجاز اليوم، لذلك لا ترفع التقرير.' : rr.why === 'headOnly' ? `👤 التقرير يرفعه مسؤول الوجبة (${esc(hn)}). إذا كان مجاز تقدر ترفعه أنت بدله.` : '';
   return `<div class="card spanel">
     <div class="row between"><h3 style="margin:0">📝 تقرير المناوبة اليومي</h3><span class="tag ${r ? 'done' : isDuty ? 'urgent' : 'off'}">${r ? '✓ مرفوع' : isDuty ? 'مطلوب اليوم' : 'لم يُرفع'}</span></div>
     ${r ? `<p class="sm" style="margin:6px 0 0">رفعه <b>${esc(uname(r.by))}</b> الساعة ${fmtTime(r.ts)}${(r.files || []).length ? ` • ${(r.files || []).length} مرفق` : ''} • ${seenMgr ? '<span style="color:var(--ok)">✓ اطّلع عليه المدير</span>' : '<span class="mu">بانتظار اطلاع المدير</span>'}</p>` : `<p class="mu sm" style="margin:6px 0 0">جدول أعداد ${repFields().join('، ')} — يصل للمدير${S.settings.deputy && S.settings.deputy.active ? ' ووكيل المدير' : ''} ومسؤول قسم الإدارة. إذا ما ينرفع يوصلهم تنبيه.</p>`}
-    <button class="btn full big" style="margin-top:10px" data-act="newShiftReport">${r ? '✏️ تعديل تقرير اليوم' : '📝 رفع تقرير اليوم'}</button>
+    ${rr.why === 'sub' ? `<div class="notice" style="margin:8px 0 0">🌴 مسؤول الوجبة (${esc(hn)}) مجاز اليوم، تقدر ترفع التقرير بدله.</div>` : ''}
+    ${rr.ok ? `<button class="btn full big" style="margin-top:10px" data-act="newShiftReport">${r ? '✏️ تعديل تقرير اليوم' : '📝 رفع تقرير اليوم'}</button>` : `<div class="notice info" style="margin:10px 0 0">${why}</div>`}
     <div class="row" style="gap:8px;margin-top:8px"><button class="btn sec grow sm" data-act="tab" data-v="mygroup">📋 مهام وجبتي</button><button class="btn sec grow sm" data-act="go" data-v="chat" data-id="g${g}">💬 محادثة الوجبة</button><button class="btn sec grow sm" data-act="go" data-v="reports">🗂️ تقاريرنا</button></div>
   </div>`;
 }
@@ -1704,7 +1731,7 @@ VIEWS.reports = () => {
   if (!canReports(me) && !shiftOnly) return {title: 'غير مسموح', back: true, html: ''};
   if (shiftOnly) {
     const list = S.reports.filter(r => r.kind === 'shift' && (+r.group === +me.group || r.by === me.id)).sort((a, b) => b.ts - a.ts);
-    return {title: 'تقارير وجبتي', sub: gName(+me.group), back: false, html: shiftPanel(me) + (list.length ? '<div class="sec-title">التقارير السابقة</div>' : '') + (list.map(repFeedCard).join('') || '<div class="empty">لم تُرفع تقارير بعد</div>'), fab: `<button class="fab" data-act="newShiftReport">📝</button>`};
+    return {title: 'تقارير وجبتي', sub: gName(+me.group), back: false, html: shiftPanel(me) + (list.length ? '<div class="sec-title">التقارير السابقة</div>' : '') + (list.map(repFeedCard).join('') || '<div class="empty">لم تُرفع تقارير بعد</div>'), fab: repRight(me).ok ? `<button class="fab" data-act="newShiftReport">📝</button>` : ''};
   }
   const f = S.params.f || 'all';
   const list = S.reports.filter(r => f === 'all' || r.kind === f).sort((a, b) => b.ts - a.ts);
@@ -1804,7 +1831,7 @@ VIEWS.roster = () => {
 VIEWS.users = () => {
   const me = S.me; if (!isMgr(me) && !canHR(me)) return {title: 'غير مسموح', back: true, html: ''};
   const secs = allSections();
-  const block = (title, us) => `<div class="sec-title">${esc(title)} (${us.length})</div><div class="card list" style="padding:4px 12px">${us.map(u => `<div class="it" ${isMgr(me) ? `data-act="editUser" data-id="${esc(u.id)}"` : `data-act="go" data-v="docs" data-u="${esc(u.id)}"`}><div class="av" style="${u.active === false ? 'opacity:.4' : ''}">${esc(initials(u.name))}</div><div class="grow"><b>${esc(u.name)}</b> ${u.head ? '<span class="tag">مسؤول</span>' : ''} ${isMgr(u) ? '<span class="tag directive">مدير</span>' : ''} ${u.active === false ? '<span class="tag off">مغلق</span>' : ''}<div class="mu sm" dir="ltr" style="text-align:right">${esc(u.username)}</div></div><span class="mu">‹</span></div>`).join('') || '<div class="empty" style="padding:10px">لا يوجد</div>'}</div>`;
+  const block = (title, us) => `<div class="sec-title">${esc(title)} (${us.length})</div><div class="card list" style="padding:4px 12px">${us.map(u => `<div class="it" data-act="go" data-v="emp" data-u="${esc(u.id)}"><div class="av" style="${u.active === false ? 'opacity:.4' : ''}">${esc(initials(u.name))}</div><div class="grow"><b>${esc(u.name)}</b> ${u.head ? '<span class="tag">مسؤول</span>' : ''} ${onLeave(u, dutyDay()) ? '<span class="tag pend">🌴 مجاز</span>' : ''} ${isMgr(u) ? '<span class="tag directive">مدير</span>' : ''} ${u.active === false ? '<span class="tag off">مغلق</span>' : ''}<div class="mu sm" dir="ltr" style="text-align:right">${esc(u.username)}</div></div><span class="mu">‹</span></div>`).join('') || '<div class="empty" style="padding:10px">لا يوجد</div>'}</div>`;
   const morningNo = S.users.filter(u => u.type === 'morning' && !secs[u.section]);
   return {title: 'الحسابات والأقسام', sub: S.users.length + ' حساب', back: true,
     html: Object.entries(secs).map(([k, n]) => block('قسم ' + n, S.users.filter(u => u.type === 'morning' && u.section === k))).join('') +
@@ -1846,6 +1873,45 @@ VIEWS.settings = () => {
       <div class="row" style="margin-top:8px"><input class="in" id="newSec" placeholder="اسم القسم الجديد"><button class="btn" data-act="addSection">إضافة</button></div></div>`};
 };
 
+VIEWS.emp = () => {
+  const me = S.me; const u = user(S.params.u);
+  if (!u) return {title: 'غير موجود', back: true, html: ''};
+  if (!canViewEmp(me, u)) return {title: 'غير مسموح', back: true, html: '<div class="empty">لا تملك صلاحية</div>'};
+  const ym = S.params.ym || dutyDay().slice(0, 7); const [y, mo] = ym.split('-').map(Number);
+  const nd = new Date(y, mo, 0).getDate(); const today = dutyDay();
+  const lv = leavesOf(u.id); const inM = ds => ds.slice(0, 7) === ym;
+  let sched = 0, worked = 0, lvSched = 0, lvDays = 0;
+  for (let d = 1; d <= nd; d++) {
+    const ds = `${y}-${pad(mo)}-${pad(d)}`; const L = onLeave(u, ds); if (L) lvDays++;
+    if (ds > today) continue;
+    const wd = new Date(ds + 'T12:00:00').getDay();
+    const isWork = u.type === 'shift' ? dutyOn(ds) === +u.group : WD.includes(wd);
+    if (!isWork) continue; sched++; if (L) lvSched++; else worked++;
+  }
+  const att = (S.attendance || []).filter(a => a.userId === u.id && inM(ymd(new Date(a.ts))) && ['in', 'arrive'].includes(a.type));
+  const attDays = new Set(att.map(a => ymd(new Date(a.ts)))).size;
+  const reps = S.reports.filter(r => r.kind === 'shift' && r.by === u.id).sort((a, b) => b.ts - a.ts);
+  const repsM = reps.filter(r => inM(r.date || ymd(new Date(r.ts))));
+  const reqs = S.requests.filter(r => r.by === u.id).sort((a, b) => b.ts - a.ts);
+  const curL = lv.find(r => today >= r.from && today <= (r.to || r.from)); const nextL = lv.filter(r => r.from > today).sort((a, b) => a.from.localeCompare(b.from))[0];
+  const stat = (n, l, c) => `<div><b style="${c ? 'color:' + c : ''}">${n}</b><span>${l}</span></div>`;
+  const kv = (k, v) => v ? `<div class="kv"><span>${k}</span><span class="b">${v}</span></div>` : '';
+  const RS = {pending: ['pend', 'قيد الانتظار'], approved: ['done', 'موافق عليه'], rejected: ['urgent', 'مرفوض']};
+  return {title: u.name, sub: roleLabel(u), back: true,
+    actions: isMgr(me) ? `<button class="ib" data-act="editUser" data-id="${esc(u.id)}" title="تعديل الحساب">${IC('pen')}</button>` : '',
+    html: `<div class="card cinfo"><div class="big">${esc(initials(u.name))}</div><h2>${esc(u.name)}</h2><div class="mu">${esc(roleLabel(u))}</div>
+      ${curL ? `<div class="notice" style="margin:8px 0 0">🌴 مجاز حالياً من <b>${fmtDate(curL.from)}</b> إلى <b>${fmtDate(curL.to || curL.from)}</b> (${esc(curL.type)})</div>` : nextL ? `<div class="notice info" style="margin:8px 0 0">🌴 إجازة قادمة من ${fmtDate(nextL.from)} إلى ${fmtDate(nextL.to || nextL.from)}</div>` : ''}
+      <div class="cacts">${u.id !== me.id ? `<button type="button" data-act="go" data-v="chat" data-id="${esc(dmId(me.id, u.id))}">${IC('chat')}مراسلة</button>` : ''}${u.phone ? `<a href="tel:${esc(u.phone.replace(/[^0-9+]/g, ''))}">${IC('person')}اتصال</a>` : ''}${canHR(me) ? `<button type="button" data-act="go" data-v="docs" data-u="${esc(u.id)}">${IC('req')}الوثائق</button>` : ''}</div></div>
+    <div class="card" style="padding:8px 10px"><div class="row between"><button class="ib2" data-act="empNav" data-n="-1">›</button><b>${MONTHS[mo - 1]} ${y}</b><button class="ib2" data-act="empNav" data-n="1">‹</button></div></div>
+    <div class="card"><div class="rcounts big">${stat(worked, u.type === 'shift' ? 'مناوبات داومها' : 'أيام دوام', 'var(--ok)')}${stat(lvDays, 'أيام إجازة', lvDays ? 'var(--a)' : '')}${u.type === 'shift' ? stat(repsM.length, 'تقارير رفعها') : ''}${stat(sched, u.type === 'shift' ? 'مناوبات مقررة' : 'أيام عمل مقررة')}</div>
+      ${attDays ? `<p class="mu sm" style="margin:8px 0 0">📍 سُجّل حضوره (بدء دوام أو دخول الدائرة) في ${attDays} يوم هذا الشهر.</p>` : ''}
+      ${lvSched ? `<p class="mu sm" style="margin:4px 0 0">منها ${lvSched} ${u.type === 'shift' ? 'مناوبة' : 'يوم عمل'} صادفت الإجازة.</p>` : ''}</div>
+    <div class="card">${kv('الوجبة', u.type === 'shift' ? esc(gName(u.group)) : '')}${kv('القسم', u.type === 'morning' && u.section ? esc(sectionName(u.section)) : '')}${kv('المسؤولية', u.head ? (u.type === 'shift' ? 'مسؤول الوجبة' : 'مسؤول القسم') : '')}${kv('العنوان الوظيفي', esc(u.job || ''))}${kv('الهاتف', u.phone ? `<span dir="ltr">${esc(u.phone)}</span>` : '')}${kv('مجموع التقارير المرفوعة', reps.length ? String(reps.length) : '')}${kv('الحالة', u.active === false ? 'الحساب مغلق' : 'فعّال')}</div>
+    <div class="sec-title">🌴 الإجازات (${lv.length})</div>
+    ${lv.length ? `<div class="card list" style="padding:4px 12px">${lv.map(r => `<div class="it"><div class="grow"><b class="sm">${esc(r.type)}</b><div class="sm">من ${fmtDate(r.from)} إلى ${fmtDate(r.to || r.from)} — ${reqDays(r)} ${reqDays(r) === 1 ? 'يوم' : 'أيام'}</div>${r.reason ? `<div class="mu sm">${esc(r.reason)}</div>` : ''}</div><button class="btn sec sm" data-act="reqPdf" data-id="${esc(r.id)}">🖨️</button></div>`).join('')}</div>` : '<div class="empty" style="padding:12px">لا توجد إجازات</div>'}
+    ${u.type === 'shift' ? `<div class="sec-title">📝 التقارير المرفوعة هذا الشهر (${repsM.length})</div>${repsM.map(repFeedCard).join('') || '<div class="empty" style="padding:12px">لم يرفع تقارير هذا الشهر</div>'}` : ''}
+    ${reqs.length ? `<div class="sec-title">الطلبات (${reqs.length})</div><div class="card list" style="padding:4px 12px">${reqs.slice(0, 20).map(r => `<div class="it"><div class="grow"><b class="sm">${esc(r.type)}</b><div class="mu sm">${r.from ? `${fmtDate(r.from)} - ${fmtDate(r.to || r.from)} • ` : ''}${fmtDT(r.ts)}</div></div><span class="tag ${(RS[r.status] || ['off'])[0]}">${(RS[r.status] || ['', r.status])[1]}</span></div>`).join('')}</div>` : ''}`};
+};
 VIEWS.profile = () => {
   const me = S.me;
   return {title: 'حسابي', back: true,
@@ -1866,6 +1932,7 @@ const A = {};
 A.back = () => goBack();
 A.tab = d => go(d.v);
 A.go = d => { const p = {}; if (d.id) p.id = d.id; if (d.g) p.g = d.g; if (d.u) p.u = d.u; go(d.v, p); };
+A.empNav = d => { const [y, m] = (S.params.ym || dutyDay().slice(0, 7)).split('-').map(Number); const t = new Date(y, m - 1 + (+d.n), 1); S.params = {...S.params, ym: `${t.getFullYear()}-${pad(t.getMonth() + 1)}`}; render(); };
 A.link = d => openLink(d.link);
 A.filter = d => { S.params = {...S.params, f: d.f}; S.fresh = true; render(); };
 A.reqTab = d => { S.params = {...S.params, tab: d.t}; S.fresh = true; render(); };
@@ -2182,7 +2249,8 @@ VIEWS.contact = () => {
   return {title: 'معلومات جهة الاتصال', back: true, html: `<div class="card cinfo"><div class="big">${esc(initials(u.name))}</div><h2>${esc(u.name)}</h2><div class="mu">${esc(roleLabel(u))}</div>
       ${u.phone ? `<div style="margin-top:6px;direction:ltr" class="b">${esc(u.phone)}</div>` : ''}
       <div class="cacts">${u.id !== me.id ? `<button type="button" data-act="go" data-v="chat" data-id="${esc(dmid)}">${IC('chat')}مراسلة</button>` : ''}${u.phone ? `<a href="tel:${esc(u.phone.replace(/[^0-9+]/g, ''))}">${IC('person')}اتصال</a>` : ''}</div></div>
-    <div class="card">${kv('العنوان الوظيفي', u.job)}${kv('نوع الحساب', isDirector(u) ? 'مدير أعلى' : isMgr(u) ? 'المدير' : 'موظف')}${kv('نوع الدوام', isDirector(u) ? '' : u.type === 'shift' ? 'مناوب (24/72)' : 'صباحي')}${kv('القسم', u.type === 'morning' && u.section ? sectionName(u.section) : '')}${kv('الوجبة', u.type === 'shift' ? gName(u.group) : '')}${kv('المسؤولية', u.head ? (u.type === 'shift' ? 'مسؤول الوجبة' : 'مسؤول القسم') : '')}${kv('اسم المستخدم', u.username)}${kv('الحالة', u.active === false ? 'الحساب مغلق' : 'فعّال')}</div>
+    ${canViewEmp(me, u) ? `<button class="btn full" style="margin:0 0 10px" data-act="go" data-v="emp" data-u="${esc(u.id)}">📊 الدوام والإجازات والتقارير</button>` : ''}
+    ${onLeave(u, dutyDay()) ? `<div class="notice" style="margin:0 0 10px">🌴 مجاز حالياً</div>` : ''}<div class="card">${kv('العنوان الوظيفي', u.job)}${kv('نوع الحساب', isDirector(u) ? 'مدير أعلى' : isMgr(u) ? 'المدير' : 'موظف')}${kv('نوع الدوام', isDirector(u) ? '' : u.type === 'shift' ? 'مناوب (24/72)' : 'صباحي')}${kv('القسم', u.type === 'morning' && u.section ? sectionName(u.section) : '')}${kv('الوجبة', u.type === 'shift' ? gName(u.group) : '')}${kv('المسؤولية', u.head ? (u.type === 'shift' ? 'مسؤول الوجبة' : 'مسؤول القسم') : '')}${kv('اسم المستخدم', u.username)}${kv('الحالة', u.active === false ? 'الحساب مغلق' : 'فعّال')}</div>
     ${chat === dmid ? mediaHTML : ''}`};
 };
 /* ---------- محرر الصورة قبل الإرسال (كتابة ورسم وتعليق) ---------- */
@@ -2316,6 +2384,8 @@ A.decide = d => {
   openModal(ok ? 'الموافقة على الطلب' : 'رفض الطلب', `<p>${esc(r.type)} — ${esc(uname(r.by))}</p><label class="f">ملاحظة (اختياري)</label><textarea class="in" name="note"></textarea>`, async fd => {
     await B.update('requests', r.id, {status: d.s, decidedBy: S.me.id, decidedTs: now(), note: fd.get('note').trim()});
     await notify('u:' + r.by, `${ok ? '✅ تمت الموافقة على' : '❌ رُفض'} طلبك: ${r.type}`, {link: 'view:requests'});
+    const ru = user(r.by);
+    if (ok && isLeaveReq({...r, status: 'approved'}) && ru && ru.type === 'shift' && ru.head) await notify('g' + ru.group, `🌴 مسؤول الوجبة ${ru.name} مجاز من ${fmtDate(r.from)} إلى ${fmtDate(r.to || r.from)} — يرفع التقرير اليومي أحد أعضاء الوجبة بيوم المناوبة`, {link: 'view:reports'});
     if (ok) await notify('sec:admin', `📄 تمت الموافقة على ${r.type} — ${uname(r.by)}${r.from ? ` (${fmtDate(r.from)} - ${fmtDate(r.to || r.from)})` : ''}. الاستمارة جاهزة للسحب PDF`, {link: 'view:requests'});
   }, ok ? 'موافقة' : 'رفض');
 };
@@ -2336,7 +2406,8 @@ const repFields = () => (Array.isArray(S.settings.repFields) && S.settings.repFi
 const REP_START = () => S.settings.repStart || '2026-11-29';
 const canShiftTable = u => actingMgr(u) || (inSec(u, 'admin') && !!u.head);
 A.newShiftReport = () => {
-  const me = S.me; const g = me.type === 'shift' ? +me.group : dutyGroup(); const day = dutyDay();
+  if (leaveBlock()) return; const me = S.me; const rr = repRight(me);
+  if (me.type === 'shift' && !rr.ok) return toast(rr.why === 'notDuty' ? 'التقرير يُرفع بيوم دوام وجبتك فقط' : rr.why === 'leave' ? 'أنت مجاز اليوم' : 'التقرير يرفعه مسؤول الوجبة، وإذا مجاز يرفعه أحد أعضاء الوجبة', {urgent: true}); const g = me.type === 'shift' ? +me.group : dutyGroup(); const day = dutyDay();
   const prev = shiftRepToday(me);
   openModal('رفع التقرير اليومي', `
     <div class="notice info" style="margin:0 0 6px">${gName(g)} • ${fmtDate(day)}${prev ? ' • سيحلّ محل التقرير المرفوع سابقاً' : ''}</div>
@@ -2375,7 +2446,7 @@ function repFeedCard(r) {
   return `<div class="card rfeed" data-act="go" data-v="shiftRep" data-id="${esc(r.id)}" style="border-inline-start:5px solid ${GCOL[+r.group] || 'var(--p)'}">
     <div class="row between"><div class="row" style="gap:6px"><span class="tag" style="background:${GCOL[+r.group] || 'var(--p)'};color:#fff">${esc(gName(+r.group))}</span>${isNew ? '<span class="tag urgent">جديد</span>' : ''}${nd ? `<span class="tag directive">📌 ${nd} توجيه</span>` : ''}</div><span class="mu sm">${fmtDate(r.date)}</span></div>
     <div class="rcounts">${F.map(l => `<div><b>${r.counts && r.counts[l] != null ? esc(r.counts[l]) : '—'}</b><span>${esc(l)}</span></div>`).join('')}</div>
-    <div class="row between"><span class="mu sm">${esc(uname(r.by))} • ${fmtTime(r.ts)}</span><span class="sm">${nt ? '📝 تفاصيل ' : ''}${(r.files || []).length ? `📎 ${(r.files || []).length}` : ''} ‹</span></div>
+    <div class="row between"><span class="mu sm">${empLink(r.by)} • ${fmtTime(r.ts)}</span><span class="sm">${nt ? '📝 تفاصيل ' : ''}${(r.files || []).length ? `📎 ${(r.files || []).length}` : ''} ‹</span></div>
   </div>`;
 }
 VIEWS.shiftTable = () => {
@@ -2426,6 +2497,7 @@ VIEWS.shiftRep = () => {
     html: `<div class="card" style="border-top:5px solid ${GCOL[+r.group] || 'var(--p)'}">
       <div class="rcounts big">${F.map(l => `<div><b>${r.counts && r.counts[l] != null ? esc(r.counts[l]) : '—'}</b><span>${esc(l)}</span></div>`).join('')}</div>
       ${Object.entries(r.texts || {}).map(([k, v]) => `<div class="rsec"><div class="rh">${esc(k)}</div><div style="white-space:pre-wrap">${esc(v)}</div></div>`).join('') || '<p class="mu sm">لا توجد ملاحظات مكتوبة</p>'}
+      <div class="row between" style="margin-top:10px;gap:8px"><span class="sm">رفعه: ${empLink(r.by)}</span><button class="btn sec sm" data-act="go" data-v="emp" data-u="${esc(r.by)}">👤 معلومات الموظف</button></div>
       <div class="mu sm" style="margin-top:8px">رُفع ${fmtDT(r.ts)} • ${(r.seenBy || []).length ? 'اطّلع عليه: ' + (r.seenBy || []).map(uname).map(esc).join('، ') : 'لم يُطّلع عليه بعد'}</div>
     </div>
     <div class="sec-title">المرفقات (${(r.files || []).length})</div>
@@ -2683,7 +2755,7 @@ async function checkMissingReports() {
   }
 }
 setInterval(checkMissingReports, 10 * 60000);
-A.newReport = () => {
+A.newReport = () => { if (leaveBlock()) return; if (S.me.type === 'morning' && !isMgr(S.me) && !actingMgr(S.me) && !WD.includes(new Date().getDay())) return toast('التقرير يُرفع بأيام الدوام فقط', {urgent: true});
   openModal('رفع موقف / بريد صادر', `
     <label class="f">النوع</label><select class="in" name="kind"><option value="daily">موقف يومي إلى المدير</option><option value="outgoing">البريد الصادر اليومي</option></select>
     <label class="f">التاريخ</label><input class="in" type="date" name="date" value="${ymd(new Date())}">
