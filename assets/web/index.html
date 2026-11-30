@@ -57,6 +57,8 @@ nav.bot button.on{color:var(--p);font-weight:700}
 .t .fr th{padding:3px;background:#f3f7f4;position:sticky;top:0}
 .t .af{min-width:90px;padding:4px 6px;font-size:12px;border-radius:8px}
 #archT thead tr:first-child th{white-space:nowrap}
+.avimg{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
+.av,.hav,.cinfo .big{overflow:hidden}
 .ulink{color:var(--p);text-decoration:underline;cursor:pointer}
 .tag{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11.5px;font-weight:600;background:var(--pl);color:var(--p);white-space:nowrap}
 .seg.rep{display:flex;gap:4px;flex-wrap:wrap;margin:0}.seg.rep label{flex:1;min-width:64px;text-align:center;padding:9px 4px;border-radius:10px;background:var(--bg,#f0f2f5);cursor:pointer;font-size:14px;border:1px solid transparent}.seg.rep label.on{background:var(--pl,#e6f2ea);color:var(--p);border-color:var(--p);font-weight:700}
@@ -570,6 +572,7 @@ const S = {
 const user = id => S.users.find(u => u.id === id);
 const uname = id => (user(id) || {}).name || 'مستخدم';
 const initials = n => String(n || '؟').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('');
+const avIn = (u, name, big) => u && u.photo ? `<img class="avimg" data-fid="${esc(u.photo)}" data-k="${big ? 'image' : 'avatar'}" alt="">` : esc(initials(name || (u && u.name) || ''));
 
 /* ---------------- الصلاحيات ---------------- */
 const isMgr = u => !!u && u.role === 'manager';
@@ -1515,7 +1518,7 @@ VIEWS.chats = () => {
     title: 'الرسائل', sub: 'محادثات الوجبات والمراسلة بين الموظفين',
     actions: isMgr(S.me) ? `<button class="ib" data-act="go" data-v="search" title="بحث ذكي بالرسائل"><svg class="ic" viewBox="0 0 24 24"><path d="M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 9.5 16a6.5 6.5 0 0 0 4.2-1.6l.3.3v.8l5 5 1.5-1.5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z"/></svg></button>` : '',
     html: `<div class="clist">${list.map(c => `<div class="crow ${isUnread(c) ? 'unread' : ''}" data-key="${esc(c.id)}" data-act="go" data-v="chat" data-id="${esc(c.id)}">
-      <div class="av ${c.group ? 'g' : ''}">${c.group ? IC('groups') : esc(initials(c.name))}</div>
+      <div class="av ${c.group ? 'g' : ''}">${c.group ? IC('groups') : avIn(user(c.other), c.name)}</div>
       <div class="bd"><div class="row between" style="gap:8px"><div class="nm">${esc(c.name)}</div><span class="tm">${c.lastTs ? fmtDT(c.lastTs) : ''}</span></div>
       <div class="row between" style="gap:8px;margin-top:2px"><div class="lt">${c.lastText ? (c.lastBy === S.me.id ? 'أنت: ' : c.group && c.lastBy ? esc(uname(c.lastBy)) + ': ' : '') + esc(c.lastText) : 'لا توجد رسائل'}</div>${isUnread(c) ? '<span class="ubadge">●</span>' : ''}</div></div></div>`).join('') || '<div class="empty">لا توجد محادثات</div>'}</div>`,
     fab: `<button class="fab" data-act="newDM">${IC('msg')}</button>`
@@ -1635,7 +1638,7 @@ VIEWS.chat = () => {
   const sub = isG ? (groupMembers(g).length + ' أعضاء + المدير والإدارة والمتابعة') : roleLabel(user(other));
   return {
     title: isG ? 'محادثة ' + gName(g) : uname(other), sub, back: true, chat: true,
-    avatar: `<div class="hav" data-act="chatInfo" data-id="${esc(id)}">${isG ? IC('groups') : esc(initials(uname(other)))}</div>`,
+    avatar: `<div class="hav" data-act="chatInfo" data-id="${esc(id)}">${isG ? IC('groups') : avIn(user(other), uname(other))}</div>`,
     titleAct: `data-act="chatInfo" data-id="${esc(id)}"`,
     actions: `<button class="ib" data-act="chatSearch" data-id="${esc(id)}" title="بحث في المحادثة"><svg class="ic" viewBox="0 0 24 24"><path d="M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 9.5 16a6.5 6.5 0 0 0 4.2-1.6l.3.3v.8l5 5 1.5-1.5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z"/></svg></button><button class="ib" data-act="chatMenu" data-id="${esc(id)}"><svg class="ic" viewBox="0 0 24 24"><path d="M12 8a2 2 0 1 0-2-2 2 2 0 0 0 2 2zm0 2a2 2 0 1 0 2 2 2 2 0 0 0-2-2zm0 6a2 2 0 1 0 2 2 2 2 0 0 0-2-2z"/></svg></button>`,
     html: `<div class="msgs ${wallClass()}" id="msgs" style="${wallStyle()}">${allMsgs.length > msgs.length ? `<div style="text-align:center;margin:6px 0 10px"><button class="chip" data-act="moreMsgs" data-id="${esc(id)}">عرض الرسائل الأقدم (${allMsgs.length - msgs.length})</button></div>` : ''}${body || '<div class="empty">ابدأ المحادثة…</div>'}</div>
@@ -1838,7 +1841,7 @@ VIEWS.roster = () => {
 VIEWS.users = () => {
   const me = S.me; if (!isMgr(me) && !canHR(me)) return {title: 'غير مسموح', back: true, html: ''};
   const secs = allSections();
-  const block = (title, us) => `<div class="sec-title">${esc(title)} (${us.length})</div><div class="card list" style="padding:4px 12px">${us.map(u => `<div class="it" data-act="go" data-v="emp" data-u="${esc(u.id)}"><div class="av" style="${u.active === false ? 'opacity:.4' : ''}">${esc(initials(u.name))}</div><div class="grow"><b>${esc(u.name)}</b> ${u.head ? '<span class="tag">مسؤول</span>' : ''} ${onLeave(u, dutyDay()) ? '<span class="tag pend">🌴 مجاز</span>' : ''} ${isMgr(u) ? '<span class="tag directive">مدير</span>' : ''} ${u.active === false ? '<span class="tag off">مغلق</span>' : ''}<div class="mu sm" dir="ltr" style="text-align:right">${esc(u.username)}</div></div><span class="mu">‹</span></div>`).join('') || '<div class="empty" style="padding:10px">لا يوجد</div>'}</div>`;
+  const block = (title, us) => `<div class="sec-title">${esc(title)} (${us.length})</div><div class="card list" style="padding:4px 12px">${us.map(u => `<div class="it" data-act="go" data-v="emp" data-u="${esc(u.id)}"><div class="av" style="${u.active === false ? 'opacity:.4' : ''}">${avIn(u, u.name)}</div><div class="grow"><b>${esc(u.name)}</b> ${u.head ? '<span class="tag">مسؤول</span>' : ''} ${onLeave(u, dutyDay()) ? '<span class="tag pend">🌴 مجاز</span>' : ''} ${isMgr(u) ? '<span class="tag directive">مدير</span>' : ''} ${u.active === false ? '<span class="tag off">مغلق</span>' : ''}<div class="mu sm" dir="ltr" style="text-align:right">${esc(u.username)}</div></div><span class="mu">‹</span></div>`).join('') || '<div class="empty" style="padding:10px">لا يوجد</div>'}</div>`;
   const morningNo = S.users.filter(u => u.type === 'morning' && !secs[u.section]);
   return {title: 'الحسابات والأقسام', sub: S.users.length + ' حساب', back: true,
     html: Object.entries(secs).map(([k, n]) => block('قسم ' + n, S.users.filter(u => u.type === 'morning' && u.section === k))).join('') +
@@ -1906,7 +1909,7 @@ VIEWS.emp = () => {
   const RS = {pending: ['pend', 'قيد الانتظار'], approved: ['done', 'موافق عليه'], rejected: ['urgent', 'مرفوض']};
   return {title: u.name, sub: roleLabel(u), back: true,
     actions: isMgr(me) ? `<button class="ib" data-act="editUser" data-id="${esc(u.id)}" title="تعديل الحساب">${IC('pen')}</button>` : '',
-    html: `<div class="card cinfo"><div class="big">${esc(initials(u.name))}</div><h2>${esc(u.name)}</h2><div class="mu">${esc(roleLabel(u))}</div>
+    html: `<div class="card cinfo"><div class="big">${avIn(u, u.name, true)}</div><h2>${esc(u.name)}</h2><div class="mu">${esc(roleLabel(u))}</div>
       ${curL ? `<div class="notice" style="margin:8px 0 0">🌴 مجاز حالياً من <b>${fmtDate(curL.from)}</b> إلى <b>${fmtDate(curL.to || curL.from)}</b> (${esc(curL.type)})</div>` : nextL ? `<div class="notice info" style="margin:8px 0 0">🌴 إجازة قادمة من ${fmtDate(nextL.from)} إلى ${fmtDate(nextL.to || nextL.from)}</div>` : ''}
       <div class="cacts">${u.id !== me.id ? `<button type="button" data-act="go" data-v="chat" data-id="${esc(dmId(me.id, u.id))}">${IC('chat')}مراسلة</button>` : ''}${u.phone ? `<a href="tel:${esc(u.phone.replace(/[^0-9+]/g, ''))}">${IC('person')}اتصال</a>` : ''}${canHR(me) ? `<button type="button" data-act="go" data-v="docs" data-u="${esc(u.id)}">${IC('req')}الوثائق</button>` : ''}</div></div>
     <div class="card" style="padding:8px 10px"><div class="row between"><button class="ib2" data-act="empNav" data-n="-1">›</button><b>${MONTHS[mo - 1]} ${y}</b><button class="ib2" data-act="empNav" data-n="1">‹</button></div></div>
@@ -1922,7 +1925,8 @@ VIEWS.emp = () => {
 VIEWS.profile = () => {
   const me = S.me;
   return {title: 'حسابي', back: true,
-    html: `<div class="card"><div class="row"><div class="av">${esc(initials(me.name))}</div><div><b>${esc(me.name)}</b><div class="mu sm">${esc(roleLabel(me))}</div><div class="mu sm" dir="ltr" style="text-align:right">${esc(me.username)}</div></div></div></div>
+    html: `<div class="card"><div class="row"><div class="av" style="width:64px;height:64px;font-size:22px">${avIn(me, me.name, true)}</div><div><b>${esc(me.name)}</b><div class="mu sm">${esc(roleLabel(me))}</div><div class="mu sm" dir="ltr" style="text-align:right">${esc(me.username)}</div></div></div></div>
+    <div class="card"><h3>صورة الحساب</h3><p class="mu sm" style="margin:0 0 8px">تظهر لزملائك بالمحادثات والقوائم.</p><div class="row" style="gap:8px"><label class="btn grow" style="cursor:pointer">🖼️ ${me.photo ? 'تغيير الصورة' : 'إضافة صورة'}<input type="file" accept="image/*" hidden data-photo="1"></label><label class="btn sec grow" style="cursor:pointer">📷 تصوير<input type="file" accept="image/*" capture="user" hidden data-photo="1"></label>${me.photo ? `<button class="btn bad sm" data-act="delPhoto">حذف</button>` : ''}</div></div>
     ${canSign(me) ? `<div class="card"><h3>توقيعي الإلكتروني</h3>
       ${me.sigFileId ? `<div class="att" style="background:#fff;border:1px solid var(--bd);border-radius:12px;padding:8px;text-align:center"><img data-fid="${esc(me.sigFileId)}" data-k="image" alt="" style="max-height:120px;margin:auto"></div>` : '<p class="mu sm">لم ترسم توقيعك بعد.</p>'}
       <button class="btn sec full" style="margin-top:10px" data-act="drawSig">${me.sigFileId ? 'إعادة رسم التوقيع' : '✍️ رسم توقيعي'}</button>
@@ -2117,7 +2121,7 @@ A.newTask = d => {
 function userPickRows(name = 'tu') {
   const me = S.me; const us = S.users.filter(u => u.active !== false && u.id !== me.id);
   const grp = [...GROUPS.map(g => [gName(g), us.filter(u => u.type === 'shift' && +u.group === g)]), ['الأقسام والإدارة', us.filter(u => u.type !== 'shift')]].filter(x => x[1].length);
-  return grp.map(([title, list]) => `<div class="sec-title" style="margin:8px 4px 2px">${esc(title)}</div>` + list.sort((a, b) => a.name.localeCompare(b.name, 'ar')).map(u => `<label><input type="checkbox" name="${name}" value="${esc(u.id)}"><div class="av">${esc(initials(u.name))}</div><div class="grow"><b>${esc(u.name)}</b><div class="mu sm">${esc(roleLabel(u))}</div></div></label>`).join('')).join('');
+  return grp.map(([title, list]) => `<div class="sec-title" style="margin:8px 4px 2px">${esc(title)}</div>` + list.sort((a, b) => a.name.localeCompare(b.name, 'ar')).map(u => `<label><input type="checkbox" name="${name}" value="${esc(u.id)}"><div class="av">${avIn(u, u.name)}</div><div class="grow"><b>${esc(u.name)}</b><div class="mu sm">${esc(roleLabel(u))}</div></div></label>`).join('')).join('');
 }
 function wireTaskForm() {
   const f = $('#mform'); if (!f) return;
@@ -2135,7 +2139,7 @@ function wireTaskForm() {
 A.newDM = () => {
   const me = S.me; const us = S.users.filter(u => u.id !== me.id && u.active !== false).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
   openModal('مراسلة موظف', `<input class="in" id="dmq" placeholder="بحث…">
-  <div class="list" style="margin-top:8px">${us.map(u => `<div class="it" data-act="startDM" data-id="${esc(u.id)}"><div class="av">${esc(initials(u.name))}</div><div class="grow"><b>${esc(u.name)}</b><div class="mu sm">${esc(roleLabel(u))}</div></div></div>`).join('')}</div>`, null);
+  <div class="list" style="margin-top:8px">${us.map(u => `<div class="it" data-act="startDM" data-id="${esc(u.id)}"><div class="av">${avIn(u, u.name)}</div><div class="grow"><b>${esc(u.name)}</b><div class="mu sm">${esc(roleLabel(u))}</div></div></div>`).join('')}</div>`, null);
 };
 A.startDM = d => { closeModal(); go('chat', {id: dmId(S.me.id, d.id)}); };
 /* ---------- ارتفاع الشاشة مع الكيبورد ---------- */
@@ -2243,7 +2247,7 @@ VIEWS.contact = () => {
   const mediaHTML = media.length || files.length ? `<div class="card"><h3>الوسائط والملفات</h3>${media.length ? `<div class="mgrid">${media.map(m => `<img data-fid="${esc(m.fileId)}" data-k="image" alt="">`).join('')}</div>` : ''}${files.map(m => attHTML(m)).join('')}</div>` : '';
   if (p.g) {
     const g = p.g; const mem = groupMembers(g); const others = S.users.filter(u => u.active !== false && !mem.includes(u) && groupAccess(u, g) && !isDirector(u));
-    const row = u => `<div class="it" data-act="go" data-v="contact" data-u="${esc(u.id)}" data-id="${esc(dmId(me.id, u.id))}"><div class="av">${esc(initials(u.name))}</div><div class="grow"><b>${esc(u.name)}${u.id === me.id ? ' (أنت)' : ''}</b><div class="mu sm">${esc(roleLabel(u))}</div></div></div>`;
+    const row = u => `<div class="it" data-act="go" data-v="contact" data-u="${esc(u.id)}" data-id="${esc(dmId(me.id, u.id))}"><div class="av">${avIn(u, u.name)}</div><div class="grow"><b>${esc(u.name)}${u.id === me.id ? ' (أنت)' : ''}</b><div class="mu sm">${esc(roleLabel(u))}</div></div></div>`;
     return {title: 'معلومات المجموعة', back: true, html: `<div class="card cinfo"><div class="big">${IC('groups')}</div><h2>محادثة ${esc(gName(g))}</h2><div class="mu">مجموعة • ${mem.length + others.length} مشارك</div></div>
       ${mediaHTML}
       <div class="card list" style="padding:4px 12px"><div class="sec-title" style="margin:10px 2px 4px">أعضاء الوجبة (${mem.length})</div>${mem.map(row).join('') || '<div class="mu sm" style="padding:8px">لا يوجد</div>'}
@@ -2252,7 +2256,7 @@ VIEWS.contact = () => {
   const u = user(p.u); if (!u) return {title: 'غير موجود', back: true, html: ''};
   const kv = (k, v) => v ? `<div class="kv"><span>${k}</span><span class="b">${esc(v)}</span></div>` : '';
   const dmid = dmId(me.id, u.id);
-  return {title: 'معلومات جهة الاتصال', back: true, html: `<div class="card cinfo"><div class="big">${esc(initials(u.name))}</div><h2>${esc(u.name)}</h2><div class="mu">${esc(roleLabel(u))}</div>
+  return {title: 'معلومات جهة الاتصال', back: true, html: `<div class="card cinfo"><div class="big">${avIn(u, u.name, true)}</div><h2>${esc(u.name)}</h2><div class="mu">${esc(roleLabel(u))}</div>
       ${u.phone ? `<div style="margin-top:6px;direction:ltr" class="b">${esc(u.phone)}</div>` : ''}
       <div class="cacts">${u.id !== me.id ? `<button type="button" data-act="go" data-v="chat" data-id="${esc(dmid)}">${IC('chat')}مراسلة</button>` : ''}${u.phone ? `<a href="tel:${esc(u.phone.replace(/[^0-9+]/g, ''))}">${IC('person')}اتصال</a>` : ''}</div></div>
     ${canViewEmp(me, u) ? `<button class="btn full" style="margin:0 0 10px" data-act="go" data-v="emp" data-u="${esc(u.id)}">📊 الدوام والإجازات والتقارير</button>` : ''}
@@ -2331,7 +2335,7 @@ A.fwdPick = d => {
     ${canAssign(me) ? `<label class="f">يظهر بجدول المهام</label><div class="seg rep">${[['none', 'لا'], ...Object.entries(REP)].map(([k, l], i) => `<label><input type="radio" name="repeat" value="${k}" ${i === 0 ? 'checked' : ''} hidden><span>${l}</span></label>`).join('')}</div>` : ''}` : ''}
     <input class="in" id="dmq" placeholder="بحث…" style="margin-top:8px">
     <div class="tpick list">${chats.map(c => row(c.id, c.name, c.group ? 'محادثة جماعية' : roleLabel(user(c.other)), c.group ? IC('groups') : esc(initials(c.name)))).join('')}
-    ${people.map(u => row(dmId(me.id, u.id), u.name, roleLabel(u), esc(initials(u.name)))).join('')}</div>`, async fd => {
+    ${people.map(u => row(dmId(me.id, u.id), u.name, roleLabel(u), avIn(u, u.name))).join('')}</div>`, async fd => {
     const ts = fd.getAll('t'); if (!ts.length) throw new Error('اختر محادثة واحدة على الأقل');
     const dtext = dir ? (fd.get('dir') || '').trim() : ''; if (dir && !dtext) throw new Error('اكتب نص التوجيه');
     for (const t of ts) await forwardTo(t, m, dtext);
@@ -2579,7 +2583,7 @@ A.repDirect = d => {
     <div class="tpick list">
       <div class="sec-title" style="margin:8px 4px 2px">الأقسام</div>${Object.entries(secs).map(([k, n]) => row('sec:' + k, 'قسم ' + n, S.users.filter(u => inSec(u, k)).length + ' موظف', '🏢')).join('')}
       <div class="sec-title" style="margin:8px 4px 2px">الوجبات</div>${GROUPS.map(g => row('grp:' + g, gName(g), groupMembers(g).map(u => u.name).join('، '), IC('groups'))).join('')}
-      <div class="sec-title" style="margin:8px 4px 2px">الأشخاص</div>${people.map(u => row('usr:' + u.id, u.name, roleLabel(u), esc(initials(u.name)))).join('')}
+      <div class="sec-title" style="margin:8px 4px 2px">الأشخاص</div>${people.map(u => row('usr:' + u.id, u.name, roleLabel(u), avIn(u, u.name))).join('')}
     </div>`, async fd => {
     const vals = fd.getAll('t'); if (!vals.length) throw new Error('اختر قسماً أو وجبة أو شخصاً واحداً على الأقل');
     const dtext = String(fd.get('dir') || '').trim(); if (!dtext && !ref) throw new Error('اكتب نص التوجيه');
@@ -3126,8 +3130,20 @@ document.addEventListener('click', e => {
   if (el.dataset.act !== 'modalBg') { e.preventDefault(); e.stopPropagation(); }
   Promise.resolve(fn(el.dataset, el, e)).catch(err => { console.error(err); toast(err.message || 'حدث خطأ'); });
 });
+async function setPhoto(f) {
+  try {
+    toast('جارِ رفع الصورة…', {ms: 1500});
+    const url = URL.createObjectURL(f); const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('تعذر قراءة الصورة')); i.src = url; });
+    const S0 = 320, sz = Math.min(img.width, img.height); const c = document.createElement('canvas'); c.width = c.height = S0;
+    c.getContext('2d').drawImage(img, (img.width - sz) / 2, (img.height - sz) / 2, sz, sz, 0, 0, S0, S0); URL.revokeObjectURL(url);
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .85));
+    const id = await B.putFile(blob, 'photo.jpg'); await B.update('users', S.me.id, {photo: id}); toast('تم تحديث صورة الحساب ✓');
+  } catch (e) { toast(fbErr(e, 'الصورة'), {urgent: true}); }
+}
+A.delPhoto = async () => { if (!(await ask('حذف صورة الحساب؟'))) return; await B.update('users', S.me.id, {photo: ''}); toast('تم الحذف'); };
 document.addEventListener('change', e => {
   const inp = e.target;
+  if (inp.dataset && inp.dataset.photo) { const f = inp.files && inp.files[0]; inp.value = ''; if (f) setPhoto(f); return; }
   if (inp.id === 'pkind') { const t = $('#ptitle'); if (t && /^(موقف|كتاب|ملاحظة)/.test(t.value) || t && !t.value) t.value = inp.value === 'report' ? t.defaultValue : ''; return; }
   if (inp.id === 'utype') { $('#secBox').style.display = inp.value === 'morning' ? '' : 'none'; $('#grpBox').style.display = inp.value === 'shift' ? '' : 'none'; return; } if (inp.dataset && inp.dataset.attach) { const f = inp.files && inp.files[0]; if (f) { if (f.size > MAX_FILE) toast('الحد الأقصى 15 ميغابايت'); else if (/^image\//.test(f.type) && inp.dataset.attach.startsWith('chat:')) openImageEditor(f, inp.dataset.attach); else { S.att[inp.dataset.attach] = f; render(); } } inp.value = ''; }
 });
