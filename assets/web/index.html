@@ -1108,9 +1108,10 @@ function openModal(title, body, onSubmit, submitLabel = 'حفظ') {
   f.onsubmit = async e => {
     e.preventDefault(); if (!modalSubmit) return;
     const btn = $('#msubmit') || $('button[type=submit]', f); btn.disabled = true; const old = btn.textContent; btn.textContent = 'جارِ الحفظ…';
+    const slow = setTimeout(() => { if (btn.isConnected) { btn.textContent = 'بانتظار الاتصال بالخادم…'; toast('⚠️ الحفظ ما وصل للخادم بعد. تأكد من الإنترنت وانتظر، أو أعد المحاولة.', {urgent: true, ms: 8000}); } }, 12000);
     try { const r = await modalSubmit(new FormData(f), f); if (r !== false) { modalCancel = null; closeModal(); } }
-    catch (err) { console.error(err); toast(err.message || 'حدث خطأ'); }
-    finally { if (btn.isConnected) { btn.disabled = false; btn.textContent = old; } }
+    catch (err) { console.error(err); toast(/quota|exhausted|permission|unavailable|offline/i.test((err.code || '') + ' ' + (err.message || '')) ? fbErr(err, 'العملية') : (err.message || 'حدث خطأ'), {urgent: true, ms: 9000}); }
+    finally { clearTimeout(slow); if (btn.isConnected) { btn.disabled = false; btn.textContent = old; } }
   };
   const first = $('input.in,textarea.in', f); if (first && !('ontouchstart' in window)) first.focus();
 }
@@ -1949,9 +1950,8 @@ A.enableNotif = async () => {
 };
 A.logout = async () => { if (!(await ask('تسجيل الخروج؟'))) return; if (onDuty()) Geo.stop(); ls.del('dawam_session'); stopUserSubs(); S.me = null; S.view = 'home'; render(); };
 A.sendMsg = d => { const el = $('#mtext'); const text = el ? el.value : ''; const file = S.att[d.target]; if (!text.trim() && !file) return; Snd.play('send'); if (el) { el.value = ''; el.style.height = ''; el.focus(); } syncComposer(); sendTo(d.target, text, file).catch(e => { const t = $('#mtext'); if (t && !t.value && text) { t.value = text; syncComposer(); } toast(fbErr(e), {urgent: true, ms: 9000}); }); };
-function fbErr(e) { const c = (e && (e.code || '')) + ' ' + (e && e.message || ''); if (/resource-exhausted|quota/i.test(c)) return '⚠️ انتهت الحصة اليومية المجانية لقاعدة البيانات، لذلك لم تُرسل الرسالة. ترجع تلقائياً الساعة 11 صباحاً، أو بترقية خطة Firebase.'; if (/permission-denied/i.test(c)) return '⚠️ قاعدة البيانات رفضت الإرسال (صلاحيات). ' + e.message; if (/unavailable|offline|network/i.test(c)) return '⚠️ لا يوجد اتصال بالإنترنت، أعد المحاولة.'; return '⚠️ لم تُرسل الرسالة: ' + (e && e.message || e); }
+function fbErr(e, what) { what = what || 'الرسالة'; const c = (e && (e.code || '')) + ' ' + (e && e.message || ''); if (/resource-exhausted|quota/i.test(c)) return '⚠️ انتهت الحصة اليومية المجانية لقاعدة البيانات، لذلك لم تُحفظ ' + what + '. ترجع تلقائياً الساعة 11 صباحاً، أو بترقية خطة Firebase.'; if (/permission-denied/i.test(c)) return '⚠️ قاعدة البيانات رفضت الحفظ (صلاحيات). ' + e.message; if (/unavailable|offline|network/i.test(c)) return '⚠️ لا يوجد اتصال بالإنترنت، أعد المحاولة.'; return '⚠️ لم تُحفظ ' + what + ': ' + (e && e.message || e); }
 A.sendComment = d => { const el = $('#ctext'); const text = el ? el.value : ''; const file = S.att[d.target]; if (!text.trim() && !file) return; if (el) el.value = ''; sendTo(d.target, text, file).catch(e => { const t = $('#mtext'); if (t && !t.value && text) { t.value = text; syncComposer(); } toast(fbErr(e), {urgent: true, ms: 9000}); }); };
-function fbErr(e) { const c = (e && (e.code || '')) + ' ' + (e && e.message || ''); if (/resource-exhausted|quota/i.test(c)) return '⚠️ انتهت الحصة اليومية المجانية لقاعدة البيانات، لذلك لم تُرسل الرسالة. ترجع تلقائياً الساعة 11 صباحاً، أو بترقية خطة Firebase.'; if (/permission-denied/i.test(c)) return '⚠️ قاعدة البيانات رفضت الإرسال (صلاحيات). ' + e.message; if (/unavailable|offline|network/i.test(c)) return '⚠️ لا يوجد اتصال بالإنترنت، أعد المحاولة.'; return '⚠️ لم تُرسل الرسالة: ' + (e && e.message || e); }
 A.recStart = d => Rec.start(d.target);
 A.vnPlay = (d, el) => { const au = $('audio', el.closest('.vn')); if (!au) return; $$('.vn audio').forEach(a => { if (a !== au) a.pause(); }); if (au.paused) au.play().catch(() => toast('تعذر تشغيل الصوت')); else au.pause(); };
 A.vnSeek = (d, el, e) => { const au = $('audio', el.closest('.vn')); if (!au || !isFinite(au.duration)) return; const r = el.getBoundingClientRect(); let x = (e.clientX - r.left) / r.width; if (getComputedStyle(el).direction === 'rtl') x = 1 - x; au.currentTime = Math.max(0, Math.min(1, x)) * au.duration; };
@@ -2606,8 +2606,8 @@ A.repArchive = d => {
     const archived = {by: S.me.id, ts: now(), no: String(fd.get('no') || '').trim(), note: String(fd.get('note') || '').trim()};
     const ds = (r.directives || []).map(x => x.type === 'save' && x.status === 'open' ? {...x, status: 'done', doneBy: S.me.id, doneTs: now(), doneText: archived.note || 'تم الحفظ'} : x);
     await B.update('reports', r.id, {archived, directives: ds});
-    await notify('role:manager', `📁 ${S.me.name} حفظ وأرشف ${r.title}${archived.no ? ' — رقم ' + archived.no : ''}`.slice(0, 160), {link: 'rep:' + r.id});
     toast('تم الحفظ والأرشفة ✓');
+    notify('role:manager', `📁 ${S.me.name} حفظ وأرشف ${r.title}${archived.no ? ' — رقم ' + archived.no : ''}`.slice(0, 160), {link: 'rep:' + r.id}).catch(() => {});
   }, 'حفظ وأرشفة');
 };
 A.repSave = async d => {
