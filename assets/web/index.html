@@ -2507,7 +2507,7 @@ VIEWS.shiftTable = () => {
     });
     const nw = reps.filter(r => !(r.seenBy || []).includes(me.id)).length;
     return {title: 'التقارير اليومية', sub: nw ? `${nw} تقرير جديد` : 'تقارير الوجبات بالتسلسل', back: false,
-      actions: `<button class="ib" data-act="exportShift" data-ym="${dutyDay().slice(0, 7)}" title="تصدير Excel">⬇️</button>`,
+      actions: `${canArch(me) ? '<button class="ib" data-act="go" data-v="archive" title="الأرشيف">🗄️</button>' : ''}<button class="ib" data-act="exportShift" data-ym="${dutyDay().slice(0, 7)}" title="تصدير Excel">⬇️</button>`,
       html: seg + (items.join('') || '<div class="empty">لا توجد تقارير بعد</div>')};
   }
   const ym = S.params.ym || dutyDay().slice(0, 7); const [y, mo] = ym.split('-').map(Number);
@@ -2515,7 +2515,7 @@ VIEWS.shiftTable = () => {
   const tot = F.map(l => rows.reduce((a, x) => a + (x.r && x.r.counts ? +x.r.counts[l] || 0 : 0), 0));
   const miss = rows.filter(x => x.track && x.due && !x.r).length;
   return {title: 'جدول التقارير اليومية', back: false, sub: `${MONTHS[mo - 1]} ${y}${miss ? ` • ${miss} يوم بدون تقرير` : ''}`,
-    actions: `<button class="ib" data-act="exportShift" data-ym="${ym}" title="تصدير Excel">⬇️</button>`,
+    actions: `${canArch(me) ? '<button class="ib" data-act="go" data-v="archive" title="الأرشيف">🗄️</button>' : ''}<button class="ib" data-act="exportShift" data-ym="${ym}" title="تصدير Excel">⬇️</button>`,
     html: `${seg}<div class="card" style="padding:8px 10px"><div class="row between"><button class="ib2" data-act="stNav" data-n="-1">›</button><b>${MONTHS[mo - 1]} ${y}</b><button class="ib2" data-act="stNav" data-n="1">‹</button></div></div>
     <div class="card" style="padding:0;overflow:auto"><table class="t xl"><thead><tr><th>التاريخ</th><th>الوجبة</th>${F.map(l => `<th>${esc(l)}</th>`).join('')}<th>رفعه</th></tr></thead><tbody>
     ${rows.map(x => x.r ? `<tr data-act="go" data-v="shiftRep" data-id="${esc(x.r.id)}" style="cursor:pointer;${isArchived(x.r) ? 'background:#e3f4e8' : ''}"><td>${isArchived(x.r) ? '✅ ' : ''}${fmtDate(x.date)}</td><td>${esc(GN[x.g])}</td>${F.map(l => `<td class="n">${x.r.counts && x.r.counts[l] != null ? x.r.counts[l] : '—'}</td>`).join('')}<td class="sm">${esc(uname(x.r.by))}${Object.keys(x.r.texts || {}).length ? ' 📝' : ''}${(x.r.files || []).length ? ' 📎' : ''}${(x.r.seenBy || []).includes(me.id) ? '' : ' <span class="tag urgent">جديد</span>'}</td></tr>`
@@ -2624,8 +2624,16 @@ const canArch = u => !!u && (isArchHead(u) || actingMgr(u) || isMgr(u));
 const ARCH_COLS = [['cat', 'القسم'], ['sub', 'الخانة'], ['no', 'رقم الكتاب'], ['date', 'التاريخ'], ['subject', 'الموضوع'], ['party', 'الجهة'], ['action', 'الإجراء'], ['place', 'مكان الحفظ'], ['notes', 'ملاحظات']];
 const partyLabel = cat => /صادر/.test(cat || '') ? 'الجهة المرسل إليها' : /وارد/.test(cat || '') ? 'الجهة الواردة منها' : 'الجهة / الوجبة';
 S.archF = S.archF || {};
+// التقارير المحفوظة سابقاً (قبل الأرشيف) تظهر تلقائياً كمواد مؤرشفة
+function archAll() {
+  const ents = S.archive || []; const linked = new Set(ents.map(a => a.repId).filter(Boolean)); const cats = archCats();
+  const pos = cats.find(c => /مواقف/.test(c.name)) || cats[0]; const out = cats.find(c => /صادر/.test(c.name)) || pos;
+  const old = S.reports.filter(r => isArchived(r) && !linked.has(r.id)).map(r => { const c = r.kind === 'outgoing' ? out : pos; const ar = r.archived || {};
+    return {id: 'rep_' + r.id, virtual: true, repId: r.id, cat: ar.cat || c.name, sub: ar.sub || c.subs.find(x => /يومي/.test(x)) || c.subs[0], no: ar.no || '', date: r.date || ymd(new Date(r.ts)), subject: r.title || '', party: r.kind === 'shift' ? gName(+r.group) : uname(r.by), action: ar.note || mgrActLabel(r), place: ar.place || '', notes: '', files: r.files || [], by: ar.by || r.by, ts: ar.ts || r.ts}; });
+  return ents.concat(old);
+}
 function archRows() {
-  const p = S.params; return (S.archive || []).filter(a => (!p.c || a.cat === p.c) && (!p.s || a.sub === p.s)).sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.ts - a.ts);
+  const p = S.params; return archAll().filter(a => (!p.c || a.cat === p.c) && (!p.s || a.sub === p.s)).sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.ts - a.ts);
 }
 function archFilter() {
   const q = normAr((($('#archq') || {}).value || '').trim()); const F = {};
@@ -2633,7 +2641,7 @@ function archFilter() {
   S.archQ = ($('#archq') || {}).value || '';
   let n = 0;
   $$('#archT tbody tr').forEach(tr => {
-    const a = (S.archive || []).find(x => x.id === tr.dataset.id); if (!a) return;
+    const a = archAll().find(x => x.id === tr.dataset.id); if (!a) return;
     const all = normAr(ARCH_COLS.map(([k]) => a[k] || '').join(' ') + ' ' + (a.files || []).map(f => f.fileName).join(' '));
     const ok = (!q || q.split(/\s+/).every(w => all.includes(w))) && Object.entries(F).every(([k, v]) => normAr(String(a[k] || '')).includes(v));
     tr.style.display = ok ? '' : 'none'; if (ok) n++;
@@ -2643,7 +2651,7 @@ function archFilter() {
 }
 VIEWS.archive = () => {
   const me = S.me; if (!canArch(me)) return {title: 'غير مسموح', back: true, html: ''};
-  const p = S.params; const cats = archCats(); const all = S.archive || [];
+  const p = S.params; const cats = archCats(); const all = archAll();
   const cat = cats.find(c => c.name === p.c);
   const chip = (lbl, n, on, attrs) => `<button class="chip ${on ? 'on' : ''}" ${attrs}>${esc(lbl)} <span class="mu">${n}</span></button>`;
   const rows = archRows();
@@ -2655,6 +2663,7 @@ VIEWS.archive = () => {
     html: `${pendN && isArchHead(me) ? `<div class="notice" style="margin:0 0 10px;cursor:pointer" data-act="archPend">📥 ${pendN} مادة بانتظار تأكيد الحفظ — <b class="ulink">فتح</b></div>` : ''}
     <div class="chips" style="display:flex;gap:6px;overflow-x:auto;padding-bottom:4px">${chip('الكل', all.length, !p.c, 'data-act="archCat" data-c=""')}${cats.map(c => chip(c.name, all.filter(a => a.cat === c.name).length, p.c === c.name, `data-act="archCat" data-c="${esc(c.name)}"`)).join('')}</div>
     ${cat ? `<div class="chips" style="display:flex;gap:6px;overflow-x:auto;padding:6px 0 4px">${chip('كل خانات ' + cat.name, all.filter(a => a.cat === cat.name).length, !p.s, `data-act="archSub" data-s=""`)}${cat.subs.map(s => chip(s, all.filter(a => a.cat === cat.name && a.sub === s).length, p.s === s, `data-act="archSub" data-s="${esc(s)}"`)).join('')}</div>` : ''}
+    ${isArchHead(me) || isMgr(me) || actingMgr(me) ? `<div class="row" style="gap:8px;margin:8px 0 0"><button class="btn sec grow sm" data-act="archCatsEdit">⚙️ إضافة وتعديل الأقسام والخانات</button><button class="btn grow sm" data-act="archAdd">＋ إضافة كتاب للأرشيف</button></div>` : ''}
     <input class="in" id="archq" placeholder="🔍 بحث بأي كلمة: رقم، موضوع، جهة، إجراء…" style="margin:8px 0" value="${esc(S.archQ || '')}">
     <div class="row between" style="margin:0 2px 6px"><span class="mu sm">النتائج: <b id="archN">${rows.length}</b></span><button class="chip" data-act="archClear">مسح الفلاتر</button></div>
     <div class="card" style="padding:0;overflow:auto;max-height:70vh"><table class="t xl" id="archT"><thead><tr><th>#</th>${ARCH_COLS.map(([k, l]) => `<th>${l}</th>`).join('')}<th>📎</th></tr>
@@ -2681,7 +2690,7 @@ A.archCatsEdit = () => {
 };
 // إضافة/تعديل مادة بالأرشيف. d.rep: أرشفة تقرير، d.id: تعديل
 A.archAdd = d => {
-  d = d || {}; const ed = d.id ? (S.archive || []).find(x => x.id === d.id) : null;
+  d = d || {}; const ed = d.id ? archAll().find(x => x.id === d.id) : null;
   const r = d.rep ? S.reports.find(x => x.id === d.rep) : null;
   if (r && !forArchive(r)) return toast('بانتظار إجراء المدير على التقرير أولاً', {urgent: true});
   const cats = archCats();
@@ -2706,8 +2715,8 @@ A.archAdd = d => {
     for (const f of files) { const a = await uploadAtt(f); delete a.kind; up.push(a); }
     const g = k => String(fd.get(k) || '').trim();
     const doc = {cat: g('cat'), sub: g('sub'), no: g('no'), date: g('date'), subject: g('subject'), party: g('party'), action: g('action'), place: g('place'), notes: g('notes'), files: up};
-    if (ed) { await B.update('archive', ed.id, {...doc, editedBy: S.me.id, editedTs: now()}); toast('تم التعديل ✓'); return; }
-    const aid = await B.add('archive', {...doc, by: S.me.id, ts: now(), ...(r ? {repId: r.id} : {})});
+    if (ed && !ed.virtual) { await B.update('archive', ed.id, {...doc, editedBy: S.me.id, editedTs: now()}); toast('تم التعديل ✓'); return; }
+    const aid = await B.add('archive', {...doc, by: S.me.id, ts: now(), ...(r ? {repId: r.id} : ed && ed.virtual ? {repId: ed.repId} : {})});
     if (r) {
       const archived = {by: S.me.id, ts: now(), no: doc.no, note: doc.action, place: doc.place, cat: doc.cat, sub: doc.sub, archId: aid};
       const ds = (r.directives || []).map(x => x.type === 'save' && x.status === 'open' ? {...x, status: 'done', doneBy: S.me.id, doneTs: now(), doneText: 'تم الحفظ' + (doc.place ? ' — ' + doc.place : '')} : x);
@@ -2721,13 +2730,13 @@ A.archAdd = d => {
     f.addEventListener('change', e => { if (e.target.type !== 'file') return; const n = [...f.querySelectorAll('input[type=file]')].reduce((a, i) => a.concat([...i.files]), []); const el = $('#afiles'); if (el) el.textContent = n.length ? n.map(x => (/pdf/i.test(x.type) ? '📕 ' : '🖼️ ') + x.name).join('، ') : 'لم تُختر ملفات'; }); });
 };
 A.archOpen = d => {
-  const a = (S.archive || []).find(x => x.id === (d.id || '')); if (!a) return;
+  const a = archAll().find(x => x.id === (d.id || '')); if (!a) return;
   const kv = (k, v) => v ? `<div class="kv"><span>${k}</span><span class="b" style="white-space:pre-wrap">${esc(v)}</span></div>` : '';
   openModal(a.subject || 'مادة مؤرشفة', `<div class="row wrap" style="gap:6px;margin-bottom:8px"><span class="tag">${esc(a.cat)}</span><span class="tag directive">${esc(a.sub)}</span></div>
     ${kv('رقم الكتاب', a.no)}${kv('التاريخ', a.date ? fmtDate(a.date) : '')}${kv('الموضوع', a.subject)}${kv(partyLabel(a.cat), a.party)}${kv('الإجراء', a.action)}${kv('مكان الحفظ', a.place)}${kv('ملاحظات', a.notes)}${kv('أرشفه', uname(a.by) + ' • ' + fmtDT(a.ts))}
     ${(a.files || []).length ? `<div class="sec-title">الملفات (${a.files.length})</div>${a.files.map(f => `<button type="button" class="btn sec full" style="justify-content:flex-start;margin:4px 0" data-act="openFile" data-id="${esc(f.fileId)}">${/pdf/i.test(f.fileType || '') || /\.pdf$/i.test(f.fileName || '') ? '📕' : /image/.test(f.fileType || '') ? '🖼️' : '📎'} ${esc(f.fileName || 'ملف')}</button>`).join('')}` : ''}
     ${a.repId ? `<button type="button" class="btn sec full" style="margin-top:6px" data-act="go" data-v="shiftRep" data-id="${esc(a.repId)}">📝 فتح التقرير الأصلي</button>` : ''}
-    ${isArchHead(S.me) || isMgr(S.me) ? `<div class="row" style="gap:8px;margin-top:12px"><button type="button" class="btn sec grow" data-act="archAdd" data-id="${esc(a.id)}">✏️ تعديل</button><button type="button" class="btn bad grow" data-act="archDel" data-id="${esc(a.id)}">🗑️ حذف</button></div>` : ''}`, null);
+    ${isArchHead(S.me) || isMgr(S.me) ? `<div class="row" style="gap:8px;margin-top:12px"><button type="button" class="btn sec grow" data-act="archAdd" data-id="${esc(a.id)}">✏️ تعديل</button>${a.virtual ? '' : `<button type="button" class="btn bad grow" data-act="archDel" data-id="${esc(a.id)}">🗑️ حذف</button>`}</div>` : ''}`, null);
 };
 A.archDel = async d => { if (!(await ask('حذف هذه المادة من الأرشيف؟'))) return; await B.del('archive', d.id); toast('تم الحذف'); };
 A.archExport = async () => {
