@@ -581,7 +581,7 @@ const isDirector = u => !!u && u.role === 'director';
 const canSign = u => isMgr(u) || isDirector(u);
 /* صلاحية مخصصة لكل حساب يحددها الأدمن (مسموح / ممنوع)، وإلا تُطبَّق الصلاحية الافتراضية حسب القسم */
 const perm = (u, k, def) => { if (!u) return false; if (isDirector(u)) return false; const o = u.perms && u.perms[k]; return o === 'on' ? true : o === 'off' ? false : !!def; };
-const PERMS = {assign: 'إسناد المهام للوجبات', approve: 'تثبيت المهام والمرفوعات واتخاذ الإجراء', allGroups: 'الاطلاع على كل الوجبات ومحادثاتها', hr: 'أوليات وحسابات الموظفين', loc: 'مواقع الموظفين والحضور', reports: 'المواقف والبريد الصادر', archive: 'مسؤول الأرشيف (تأكيد الحفظ والأرشفة)', urgent: 'إرسال العاجل والتوجيهات'};
+const PERMS = {assign: 'إسناد المهام للوجبات', approve: 'تثبيت المهام والمرفوعات واتخاذ الإجراء', allGroups: 'الاطلاع على كل الوجبات ومحادثاتها', hr: 'أوليات وحسابات الموظفين', loc: 'مواقع الموظفين والحضور', reports: 'الاطلاع على تقارير المناوبة', archive: 'مسؤول الأرشيف (تأكيد الحفظ والأرشفة)', urgent: 'إرسال العاجل والتوجيهات'};
 const canAssign = u => perm(u, 'assign', isMgr(u) || inSec(u, 'admin') || inSec(u, 'followup'));
 const canApprove = u => perm(u, 'approve', actingMgr(u) || inSec(u, 'followup'));
 const canHR = u => perm(u, 'hr', isMgr(u) || inSec(u, 'admin'));
@@ -1264,6 +1264,7 @@ VIEWS.home = () => {
       <p class="mu sm" style="margin:6px 0 0">${esc(dutyText(me))}</p>
       ${duty ? `<p class="sm" style="margin:4px 0 0;color:var(--ok)">${esc(Geo.status || 'الموقع يُشارَك مع الإدارة أثناء الدوام')}${Geo.last ? ' — آخر تحديث ' + ago(Geo.last.ts) : ''}</p>` : ''}
     </div>`}
+    ${isArchHead(me) && !actingMgr(me) ? (() => { const n = S.reports.filter(r => forArchive(r) && !isArchived(r)).length; return `<div class="card spanel" data-act="go" data-v="archive" style="cursor:pointer"><div class="row between"><h3 style="margin:0">🗄️ الأرشيف</h3>${n ? `<span class="tag urgent">${n} بانتظار تأكيد الحفظ</span>` : '<span class="tag done">لا يوجد معلّق</span>'}</div><p class="mu sm" style="margin:6px 0 0">الوارد والصادر والمواقف — بحث وفلترة وإضافة كتب</p>${n ? `<button class="btn ok full" style="margin-top:8px" data-act="archPend">📥 فتح المعلّق للحفظ (${n})</button>` : ''}</div>`; })() : ''}
     ${canShiftTable(me) ? (() => { const rows = shiftRows(dutyDay().slice(0, 7)).concat(dutyDay().slice(8) <= '07' ? shiftRows(ymd(new Date(Date.now() - 10 * 864e5)).slice(0, 7)) : []); const miss = rows.filter(x => x.track && x.due && !x.r).length; const nw = S.reports.filter(r => r.kind === 'shift' && !(r.seenBy || []).includes(me.id)).length; const td = rows.find(x => x.date === dutyDay());
       return `<div class="card spanel" data-act="go" data-v="shiftTable" style="cursor:pointer"><div class="row between"><h3 style="margin:0">📊 التقارير اليومية</h3>${miss ? `<span class="tag urgent">${miss} يوم بدون تقرير</span>` : '<span class="tag done">منتظمة</span>'}</div>
         <p class="sm" style="margin:6px 0 0">اليوم (${esc(gName(dutyGroup()))}): ${td && td.r ? '✓ مرفوع — ' + repFields().map(l => `${esc(l)} ${td.r.counts ? td.r.counts[l] ?? '—' : '—'}`).join(' • ') : '⏳ لم يُرفع بعد'}</p>${nw ? `<p class="sm" style="margin:4px 0 0;color:var(--p)"><b>${nw} تقرير جديد بانتظار اطلاعك</b></p>` : ''}<div class="mu sm" style="margin-top:6px">اضغط لعرض الجدول وتصديره Excel ‹</div></div>`; })() : ''}
@@ -1688,7 +1689,7 @@ VIEWS.more = () => {
   if (canHR(me)) items.push(['docs', '🗄️', 'أوليات الموظفين', 'الوصول لوثائق جميع الموظفين', {}]);
   if (canArch(me)) items.push(['archive', '🗄️', 'الأرشيف', 'الوارد والصادر والمواقف — بحث وفلترة', {}]);
   if (canShiftTable(me)) items.push(['shiftTable', '📊', 'جدول التقارير اليومية', 'تقارير الوجبات اليومية وتصدير Excel', {}]);
-  if (canReports(me)) items.push(['reports', '📊', 'المواقف والبريد الصادر', inSec(me, 'positions') ? 'رفع الموقف اليومي والبريد الصادر للمدير' : 'المواقف اليومية المرفوعة', {}]);
+  if (canReports(me) && !canShiftTable(me)) items.push(['reports', '📊', 'تقارير المناوبة', 'تقارير الوجبات اليومية', {}]);
   if (canLoc(me)) items.push(['map', '📍', 'مواقع الموظفين والحضور', 'الموقع المباشر لمن هم في الدوام', {}]);
   items.push(['roster', '🗓️', 'التقويم والمناوبات', 'تقويم شهري بالوجبات والمهام', {}]);
   if (isMgr(me) || canHR(me)) items.push(['users', '👤', 'الحسابات والأقسام', isMgr(me) ? 'إضافة وغلق الحسابات وتغيير كلمات المرور' : 'عرض الموظفين', {}]);
@@ -1743,13 +1744,9 @@ VIEWS.reports = () => {
     const list = S.reports.filter(r => r.kind === 'shift' && (+r.group === +me.group || r.by === me.id)).sort((a, b) => b.ts - a.ts);
     return {title: 'تقارير وجبتي', sub: gName(+me.group), back: false, html: shiftPanel(me) + (list.length ? '<div class="sec-title">التقارير السابقة</div>' : '') + (list.map(repFeedCard).join('') || '<div class="empty">لم تُرفع تقارير بعد</div>'), fab: repRight(me).ok ? `<button class="fab" data-act="newShiftReport">📝</button>` : ''};
   }
-  const f = S.params.f || 'all';
-  const list = S.reports.filter(r => f === 'all' || r.kind === f).sort((a, b) => b.ts - a.ts);
-  const KN = REP_KN;
-  return {title: 'التقارير والمواقف', sub: 'تقارير المناوبة والمواقف والبريد الصادر', back: true,
-    html: `<div class="chips">${[['all', 'الكل'], ['shift', 'تقارير المناوبة'], ['daily', 'المواقف اليومية'], ['outgoing', 'البريد الصادر']].map(([k, l]) => `<button class="chip ${f === k ? 'on' : ''}" data-act="filter" data-f="${k}">${l}</button>`).join('')}</div>
-    ${list.map(r => reportCard(r)).join('') || '<div class="empty">لا توجد تقارير مرفوعة</div>'}`,
-    fab: inSec(me, 'positions') || isMgr(me) ? `<button class="fab" data-act="newReport">＋</button>` : ''};
+  const list = S.reports.filter(r => r.kind === 'shift').sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.ts - a.ts);
+  return {title: 'تقارير المناوبة', sub: list.length + ' تقرير', back: true,
+    html: list.map(repFeedCard).join('') || '<div class="empty">لا توجد تقارير مرفوعة</div>'};
 };
 
 let leafletP = null;
@@ -2632,6 +2629,7 @@ function archAll() {
     return {id: 'rep_' + r.id, virtual: true, repId: r.id, cat: ar.cat || c.name, sub: ar.sub || c.subs.find(x => /يومي/.test(x)) || c.subs[0], no: ar.no || '', date: r.date || ymd(new Date(r.ts)), subject: r.title || '', party: r.kind === 'shift' ? gName(+r.group) : uname(r.by), action: ar.note || mgrActLabel(r), place: ar.place || '', notes: '', files: r.files || [], by: ar.by || r.by, ts: ar.ts || r.ts}; });
   return ents.concat(old);
 }
+function archWatch() { if (S._archW || !S.me) return; let lastJ = ''; S._archW = B.watch('archive', list => { const j = JSON.stringify(list); if (j === lastJ) return; lastJ = j; S.archive = list; if (['archive', 'shiftTable', 'home'].includes(S.view)) render(); }); S.subs.push(S._archW); }
 function archRows() {
   const p = S.params; return archAll().filter(a => (!p.c || a.cat === p.c) && (!p.s || a.sub === p.s)).sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.ts - a.ts);
 }
@@ -2650,7 +2648,8 @@ function archFilter() {
   return n;
 }
 VIEWS.archive = () => {
-  const me = S.me; if (!canArch(me)) return {title: 'غير مسموح', back: true, html: ''};
+  const me = S.me; if (!canArch(me)) return {title: 'غير مسموح', back: true, html: '<div class="empty">هذا الحساب ليس مسؤول أرشيف. المدير يفعّلها من: الحسابات ← تعديل الموظف ← الصلاحيات ← مسؤول الأرشيف = مسموح</div>'};
+  archWatch();
   const p = S.params; const cats = archCats(); const all = archAll();
   const cat = cats.find(c => c.name === p.c);
   const chip = (lbl, n, on, attrs) => `<button class="chip ${on ? 'on' : ''}" ${attrs}>${esc(lbl)} <span class="mu">${n}</span></button>`;
@@ -3199,7 +3198,7 @@ function login(u) {
     const j = JSON.stringify(list); if (sig[key] === j) return; sig[key] = j;
     S[key] = list; if (extra) extra(list); if (!views || views.includes(S.view)) render();
   }));
-  w('tasks', 'tasks'); w('posts', 'posts'); w('requests', 'requests'); w('reports', 'reports'); w('empdocs', 'empdocs'); if (canArch(u)) w('archive', 'archive', null, ['archive', 'shiftTable']); else S.archive = [];
+  w('tasks', 'tasks'); w('posts', 'posts'); w('requests', 'requests'); w('reports', 'reports'); w('empdocs', 'empdocs'); S.archive = []; S._archW = null; if (canArch(u)) archWatch();
   if (canLoc(u)) { w('locations', 'locations', null, ['map']); w('attendance', 'attendance', null, ['map']); }
   w('notifs', 'notifs', list => {
     const fresh = list.filter(n => n.ts > notifSeen && n.by !== S.me.id && notifFor(n, S.me)).sort((a, b) => a.ts - b.ts);
