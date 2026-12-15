@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<title>محدد المناطق</title>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="الخريطة"><meta name="theme-color" content="#17357f">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<style>
+:root{--ink:#16213a;--mut:#5d6880;--line:#d5dae4;--navy:#17357f;--red:#d81f26;--soft:#f3f5f9}
+*{box-sizing:border-box;min-width:0}html,body{height:100%;margin:0}
+body{font:16px/1.5 "Segoe UI",Tahoma,-apple-system,"Noto Sans Arabic","DejaVu Sans",Arial,sans-serif;color:var(--ink);display:flex;overflow:hidden;background:#dfe5ea}
+button,input,select{font:inherit;color:inherit}
+button{min-height:44px;padding:0 12px;border:1px solid var(--line);background:#fff;border-radius:6px;cursor:pointer}
+button:hover{border-color:var(--navy)}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #8fb0ff;outline-offset:1px}
+button[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:#fff}
+input[type=text],select{width:100%;min-height:44px;padding:0 12px;border:1px solid #aab3c4;border-radius:6px;background:#fff}
+#panel{width:360px;flex:none;background:#fff;overflow-y:auto;border-left:1px solid var(--line);z-index:3}
+#panel>section{padding:14px 16px;border-bottom:1px solid var(--line)}
+h1{font-size:21px;margin:0}h2{font-size:16px;margin:0 0 8px}
+.row{display:flex;gap:8px}.row>*{flex:1}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.go{background:var(--red);border-color:var(--red);color:#fff;font-weight:700;flex:none!important;padding:0 18px}
+.hint{font-size:14px;color:var(--mut);margin:8px 0 0}
+#msg{font-size:15px;margin:10px 0 0;padding:9px 12px;border-radius:6px;background:var(--soft)}#msg:empty{display:none}#msg.bad{background:#fdeaea;color:#8d1016}#msg.ok{background:#e6f4ea;color:#135c2b}
+#alts button{display:block;width:100%;text-align:start;margin-top:6px;padding:8px 12px;font-size:14px;line-height:1.4}
+#list{list-style:none;margin:0;padding:0}#list li{padding:8px 0;border-top:1px solid var(--line)}#list li:first-child{border-top:0}
+#list .top{display:flex;gap:6px;align-items:center}#list input[type=text]{flex:1;font-weight:700}#list input[type=color]{width:44px;height:44px;flex:none;padding:3px;border:1px solid var(--line);border-radius:6px;background:#fff}
+#list .sub{display:flex;gap:6px;align-items:center;margin-top:6px;font-size:14px;color:var(--mut)}#list .sub span{flex:1}#list .sub button{min-height:44px;font-size:14px}
+#cl{list-style:none;margin:8px 0 0;padding:0;max-height:300px;overflow:auto}#cl button{width:100%;text-align:start;margin-top:4px;padding:6px 10px;line-height:1.4;display:flex;gap:10px;align-items:center}#cl button::before{content:"";flex:none;width:16px;height:16px;border:4px solid #f2be00;outline:1px solid #4a3b00;background:#fff6cf}#cl small{display:block;color:var(--mut);font-size:13px}#cl .on{border:2px solid #b08b00;background:#fff9e0}
+#ce{margin-top:8px;padding:10px;border:2px solid #b08b00;border-radius:6px;display:grid;gap:8px}#cm{font-size:15px;margin-top:8px;padding:9px 12px;border-radius:6px;background:var(--soft)}#cm:empty{display:none}#cm.bad{background:#fdeaea;color:#8d1016}#cm.ok{background:#e6f4ea;color:#135c2b}
+li.sel .top input[type=text]{border-color:var(--navy);border-width:2px}
+label.ck{display:flex;gap:10px;align-items:center;min-height:44px}label.ck input{width:20px;height:20px;accent-color:var(--navy)}
+input[type=range]{width:100%;accent-color:var(--red);min-height:32px}
+#stage{flex:1;position:relative;overflow:hidden}canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}canvas.draw{cursor:crosshair}
+.zoom{position:absolute;left:12px;top:12px;display:grid;gap:6px;z-index:2}.zoom button{width:46px;height:46px;font-size:24px;padding:0;line-height:1}
+#bar{position:absolute;top:12px;left:70px;right:12px;z-index:2;display:none;justify-content:center}#bar.on{display:flex}#bar>div{background:#fff;border:2px solid var(--red);border-radius:8px;padding:8px 10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:15px}
+#att{position:absolute;left:0;bottom:0;background:rgba(255,255,255,.85);font-size:12px;padding:2px 8px;direction:ltr;z-index:2}#att a{color:#17357f}
+#net{position:absolute;inset:auto 12px 34px 12px;margin:auto;max-width:520px;background:#fff;border:2px solid var(--red);border-radius:8px;padding:12px 14px;z-index:2}
+#tog{display:none}[hidden]{display:none!important}details summary{min-height:36px;cursor:pointer;font-weight:700}
+@media(max-width:760px){body{flex-direction:column-reverse}#panel{width:100%;height:52%;border-left:0;border-top:1px solid var(--line)}body.min #panel{height:124px;overflow:hidden}#tog{display:block;flex:none;min-height:40px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style></head><body>
+<aside id="panel">
+<section><div class="row" style="align-items:center;margin-bottom:10px"><h1>محدد المناطق</h1><button id="tog" aria-expanded="true">تصغير</button></div>
+<form id="f"><div class="row"><input type="text" id="q" aria-label="اسم المنطقة" placeholder="مثال: إقليم كردستان أو سيطرة الصقور" autocomplete="off"><button class="go">حدد</button></div></form>
+<div id="msg" role="status"></div><div id="alts"></div>
+<p class="hint">تكدر تكتب أكثر من منطقة وتفصل بينها بفارزة: أربيل، دهوك، كركوك</p>
+<select id="pre" aria-label="محافظة جاهزة" style="margin-top:8px"><option value="">اختر إقليم أو محافظة…</option></select>
+<label class="ck"><input type="checkbox" id="iq" checked>ابحث داخل العراق فقط</label></section>
+<section><h2>تحديد يدوي</h2><div class="grid" id="tools">
+<button data-t="poly" aria-pressed="false">نقاط متتالية</button><button data-t="free" aria-pressed="false">رسم حر</button><button data-t="rect" aria-pressed="false">مستطيل</button><button data-t="circle" aria-pressed="false">دائرة</button></div></section>
+<section><div class="row" style="align-items:center"><h2 style="margin:0">المناطق المحددة (<span id="n">0</span>)</h2><button id="undo" style="flex:none">تراجع</button><button id="clr" style="flex:none">مسح الكل</button></div>
+<div id="ask" hidden><p style="margin:8px 0">تمسح كل المناطق؟</p><div class="row"><button id="yes" class="go">نعم، امسح</button><button id="no">لا</button></div></div>
+<ul id="list"></ul><p class="hint" id="empty">ماكو منطقة محددة بعد. اكتب اسم منطقة أو ارسمها بإيدك.</p></section>
+<section id="cps"><h2>السيطرات (<span id="cn">0</span>)</h2><input type="text" id="cq" placeholder="ابحث باسم السيطرة أو المحافظة أو الطريق" aria-label="بحث السيطرات" autocomplete="off">
+<button id="cget" style="width:100%;margin-top:8px;background:#ffd21f;border-color:#b08b00;font-weight:700">جلب السيطرات المسجلة بالعراق</button>
+<div id="cm" role="status"></div><form id="ce" hidden></form><ul id="cl"></ul>
+<div class="grid" style="margin-top:8px"><button id="cadd" aria-pressed="false">إضافة سيطرة</button><button id="cimp">استيراد جدول</button><button id="cexp">تصدير جدول</button><button id="cclr">حذف الجدول</button></div><input type="file" id="cf" accept=".csv,.txt,text/csv" hidden>
+<div id="cask" hidden><p style="margin:8px 0">تحذف كل السيطرات من هذا الجهاز؟</p><div class="row"><button id="cyes" class="go">نعم، احذف</button><button id="cno">لا</button></div></div>
+<label class="ck"><input type="checkbox" id="cs" checked>إظهار السيطرات على الخريطة</label></section>
+<section><h2>شكل الخريطة</h2><div class="grid" id="bases"></div><input type="file" id="img" accept="image/*" hidden>
+<label style="display:block;margin-top:12px">سمك الخط<input type="range" id="w" min="2" max="16" value="6"></label>
+<label class="ck"><input type="checkbox" id="dim" checked>تظليل ما حول المناطق</label>
+<label class="ck"><input type="checkbox" id="nm" checked>أسماء المناطق المحددة</label>
+<label class="ck"><input type="checkbox" id="ct" checked>أسماء المدن بالعربي</label></section>
+<section><h2>الحفظ</h2><input type="text" id="ti" placeholder="عنوان يظهر على الصورة (اختياري)" aria-label="عنوان الصورة"><button id="png" class="go" style="width:100%;margin:8px 0">حفظ الخريطة صورة</button>
+<div class="grid"><button id="sv">حفظ المناطق ملف</button><button id="ld">فتح ملف مناطق</button></div><input type="file" id="jf" accept=".json,.geojson,application/json" hidden></section>
+<section><details><summary>مصادر البيانات والخصوصية</summary><p class="hint">الحدود من OpenStreetMap وهي ليست وثيقة رسمية. الكلمات التي تكتبها بالبحث تُرسل إلى خدمة Nominatim العامة، وزر جلب السيطرات يقرأ من خدمة Overpass العامة، فلا تكتب معلومات سرية. الخدمة تسمح بطلب واحد بالثانية، وتمنع البحث الجماعي: <a href="https://operations.osmfoundation.org/policies/nominatim/" target="_blank" rel="noopener">شروط الاستخدام</a>.</p><p class="hint">الرسم اليدوي وجدول السيطرات والصور والملفات تبقى على جهازك. بيانات السيطرات المجلوبة سجلها متطوعون، وقد تكون ناقصة أو قديمة.</p></details></section>
+</aside>
+<main id="stage"><canvas id="c" tabindex="0" aria-label="الخريطة"></canvas>
+<div class="zoom"><button id="zi" aria-label="تكبير">+</button><button id="zo" aria-label="تصغير الخريطة">−</button></div>
+<div id="bar"><div><span id="tip"></span><button id="fin">إنهاء</button><button id="bk">حذف آخر نقطة</button><button id="can">إلغاء</button></div></div>
+<div id="net" hidden>الخريطة ما وصلت من الإنترنت. إذا فاتح الملف من المعاينة، نزّله وافتحه بمتصفح مثل Chrome أو Edge، وتأكد من الاتصال.</div><div id="att"></div></main>
+<script>
+{
+const $=i=>document.getElementById(i),c=$('c'),g=c.getContext('2d'),RED='#d81f26',PI=Math.PI;
+const X=l=>(l+180)/360,Y=a=>(1-Math.log(Math.tan(PI/4+Math.max(-85,Math.min(85,a))*PI/360))/PI)/2,LON=x=>x*360-180,LAT=y=>360/PI*Math.atan(Math.exp((1-2*y)*PI))-90;
+const E='https://server.arcgisonline.com/ArcGIS/rest/services/',esri=n=>(z,x,y)=>`${E}${n}/MapServer/tile/${z}/${y}/${x}`;
+const ESA='Tiles © <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>',OSA='Boundaries © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors';
+const BASES={road:{t:'شوارع',l:[esri('World_Street_Map')],m:18,a:ESA},sat:{t:'قمر صناعي',l:[esri('World_Imagery'),esri('Reference/World_Transportation')],m:18,a:ESA+', Maxar, Earthstar Geographics'},topo:{t:'تضاريس',l:[esri('World_Topo_Map')],m:18,a:ESA},img:{t:'صورة من عندي',m:22,a:''}};
+if(location.protocol.startsWith('http'))BASES.osm={t:'أسماء محلية',l:[(z,x,y)=>`https://tile.openstreetmap.org/${z}/${x}/${y}.png`],m:19,a:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'};
+const CITY=[['بغداد',33.315,44.366,1],['البصرة',30.508,47.783,1],['الموصل',36.345,43.145,1],['أربيل',36.191,44.009,1],['السليمانية',35.561,45.43,1],['دهوك',36.867,42.988,1],['كركوك',35.468,44.392,1],['النجف',32.0,44.336,1],['كربلاء',32.616,44.024,2],['الحلة',32.483,44.433,2],['الديوانية',31.993,44.925,2],['السماوة',31.31,45.28,1],['الناصرية',31.058,46.257,1],['العمارة',31.836,47.145,1],['الكوت',32.513,45.818,1],['بعقوبة',33.744,44.644,2],['الرمادي',33.426,43.3,1],['الفلوجة',33.35,43.783,2],['تكريت',34.607,43.678,1],['سامراء',34.198,43.874,2],['بيجي',34.931,43.493,2],['حلبجة',35.177,45.986,2],['زاخو',37.144,42.682,2],['تلعفر',36.376,42.449,2],['سنجار',36.321,41.876,2],['الرطبة',33.038,40.286,1],['القائم',34.369,41.094,2],['هيت',33.641,42.825,2],['حديثة',34.14,42.378,2],['خانقين',34.348,45.391,2],['أم قصر',30.036,47.92,2],['الزبير',30.389,47.708,3],['الفاو',29.977,48.473,2],['كلار',34.629,45.322,3],['رانية',36.256,44.883,3],['سوران',36.653,44.544,3],['مخمور',35.776,43.579,3],['الحويجة',35.325,43.772,3],['طوزخورماتو',34.888,44.633,3],['بدرة',33.11,45.937,3]];
+const GOV=['أربيل','السليمانية','دهوك','حلبجة','نينوى','كركوك','صلاح الدين','الأنبار','ديالى','بغداد','بابل','كربلاء','النجف','القادسية','المثنى','ذي قار','ميسان','واسط','البصرة'];
+let cp=[],csel=null,gotCp=0;let v={x:X(43.8),y:Y(33.2),z:6},base='road',sh=[],imgSh=[],pic=null,geoV=null,W=0,H=0,D=1,sel=null,tool=null,cur=null,hist=[],good=0,badn=0,raf=0,idn=1;
+const tiles=new Map(),S=()=>256*2**v.z,list=()=>base==='img'?imgSh:sh;
+const px=p=>[(p[0]-v.x)*S()+W/2,(p[1]-v.y)*S()+H/2],un=(a,b)=>[(a-W/2)/S()+v.x,(b-H/2)/S()+v.y];
+const ask=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;paint(g,D)})};
+const say=(t,k)=>{$('msg').textContent=t||'';$('msg').className=k||''};
+const tile=(u)=>{let t=tiles.get(u);if(!t){t=new Image;t.crossOrigin='anonymous';t.onload=()=>{t.ok=1;good++;$('net').hidden=true;ask()};t.onerror=()=>{t.er=1;if(++badn>5&&!good&&base!=='img')$('net').hidden=false};t.src=u;tiles.set(u,t);if(tiles.size>900)for(const k of [...tiles.keys()].slice(0,200))tiles.delete(k)}return t};
+function layer(k,f,max){const z=Math.max(2,Math.min(max,Math.round(v.z))),n=2**z,s=S()/n,a=un(0,0),b=un(W,H);
+ for(let x=Math.floor(a[0]*n);x<=Math.floor(b[0]*n);x++)for(let y=Math.max(0,Math.floor(a[1]*n));y<=Math.min(n-1,Math.floor(b[1]*n));y++){
+  const wx=((x%n)+n)%n,t=tile(f(z,wx,y)),q=px([x/n,y/n]);
+  if(t.ok)k.drawImage(t,q[0],q[1],s+.6,s+.6);
+  else for(let d=1;d<5&&z-d>1;d++){const r=2**d,u=tiles.get(f(z-d,Math.floor(wx/r),Math.floor(y/r)));if(u&&u.ok){const o=256/r;k.drawImage(u,(wx%r)*o,(y%r)*o,o,o,q[0],q[1],s+.6,s+.6);break}}}}
+function trace(k,s){k.beginPath();for(const r of s.r){r.forEach((p,i)=>{const q=px(p);i?k.lineTo(q[0],q[1]):k.moveTo(q[0],q[1])});if(!s.line)k.closePath()}}
+const bx=s=>{let a=1e9,b=1e9,e=-1e9,f=-1e9;for(const r of s.r)for(const p of r){a=Math.min(a,p[0]);b=Math.min(b,p[1]);e=Math.max(e,p[0]);f=Math.max(f,p[1])}return[a,b,e,f]};
+const ar=r=>{let a=0;for(let i=0,j=r.length-1;i<r.length;j=i++)a+=(r[j][0]-r[i][0])*(r[j][1]+r[i][1]);return a/2};
+function mid(s){const r=s.r.reduce((a,b)=>Math.abs(ar(b))>Math.abs(ar(a))?b:a);if(s.line)return r[r.length>>1];let a=0,x=0,y=0;const o=r[0];for(let i=0,j=r.length-1;i<r.length;j=i++){const p=[r[j][0]-o[0],r[j][1]-o[1]],q=[r[i][0]-o[0],r[i][1]-o[1]],f=p[0]*q[1]-q[0]*p[1];a+=f;x+=(p[0]+q[0])*f;y+=(p[1]+q[1])*f}return Math.abs(a)<1e-18?o:[o[0]+x/(3*a),o[1]+y/(3*a)]}
+const text=(k,t,x,y,z,col,halo,b)=>{k.font=`${b?700:600} ${z}px "Segoe UI",Tahoma,"DejaVu Sans",Arial,sans-serif`;k.textAlign='center';k.textBaseline='middle';k.direction='rtl';k.lineJoin='round';k.lineWidth=z/3.4;k.strokeStyle=halo;k.strokeText(t,x,y);k.fillStyle=col;k.fillText(t,x,y)};
+const off=document.createElement('canvas');
+function paint(k,d,out){k.setTransform(d,0,0,d,0,0);k.fillStyle=base==='img'?'#e8ebf0':'#dfe5ea';k.fillRect(0,0,W,H);k.imageSmoothingQuality='high';const B=BASES[base],all=list(),wd=+$('w').value;
+ if(base==='img'){if(pic){const q=px([0,0]),m=Math.max(pic.width,pic.height);k.drawImage(pic,q[0],q[1],pic.width/m*S(),pic.height/m*S())}}else B.l.forEach(f=>layer(k,f,B.m));
+ const ar_=all.filter(s=>!s.line);
+ if($('dim').checked&&ar_.length){off.width=W*d;off.height=H*d;const o=off.getContext('2d');o.setTransform(d,0,0,d,0,0);o.fillStyle='rgba(10,22,52,.45)';o.fillRect(0,0,W,H);o.globalCompositeOperation='destination-out';o.fillStyle='#000';ar_.forEach(s=>{trace(o,s);o.fill('evenodd')});k.drawImage(off,0,0,W,H)}
+ k.lineJoin=k.lineCap='round';for(const s of all){trace(k,s);k.strokeStyle='#fff';k.lineWidth=wd+3.5;k.stroke();k.strokeStyle=s.c;k.lineWidth=wd;k.stroke()}
+ if(base!=='img'&&$('ct').checked)for(const[t,a,l,r]of CITY){if(v.z<(r===1?5.6:r===2?7.2:8.4))continue;const q=px([X(l),Y(a)]);if(q[0]<-40||q[1]<-20||q[0]>W+40||q[1]>H+20)continue;k.beginPath();k.arc(q[0],q[1],3.5,0,7);k.fillStyle='#16213a';k.fill();k.lineWidth=1.5;k.strokeStyle='#fff';k.stroke();text(k,t,q[0],q[1]-13,r===1?14:13,'#16213a','#fff')}
+ if(base!=='img'&&$('cs').checked){const bs=Math.max(v.z<7?9:v.z<10?13:20,Math.min(70,.00000375*S())),ls=[];for(const p of cp){const q=px([X(p.lon),Y(p.lat)]);if(q[0]<-40||q[1]<-40||q[0]>W+40||q[1]>H+40)continue;const on=p.id===csel,b=on?Math.max(bs,30):bs;k.fillStyle='rgba(255,210,31,.28)';k.fillRect(q[0]-b/2,q[1]-b/2,b,b);k.lineJoin='miter';k.strokeStyle='#2b2300';k.lineWidth=on?8:5;k.strokeRect(q[0]-b/2,q[1]-b/2,b,b);k.strokeStyle='#ffd21f';k.lineWidth=on?5:3;k.strokeRect(q[0]-b/2,q[1]-b/2,b,b);if(p.n&&(on||v.z>=10.5))ls.push([p.n,q[0],q[1]+b/2+14,on])}
+  ls.sort((a,b)=>b[3]-a[3]);const used=[];for(const[t,x,y,on]of ls){if(!on&&used.some(u=>Math.abs(u[0]-x)<90&&Math.abs(u[1]-y)<18))continue;used.push([x,y]);text(k,t,x,y,on?17:14,'#3a2f00','#ffe98a',1)}}
+ if($('nm').checked)for(const s of all)if(s.n){const b=bx(s);if((b[2]-b[0])*S()<26&&(b[3]-b[1])*S()<26)continue;const q=px(mid(s));text(k,s.n,q[0],q[1]+(base==='img'?0:11),17,s.c,'#fff',1)}
+ if(out)return;
+ const e=all.find(s=>s.id===sel);if(e&&e.ed&&!tool)for(const p of e.r[0]){const q=px(p);k.beginPath();k.arc(q[0],q[1],7,0,7);k.fillStyle='#fff';k.fill();k.lineWidth=3;k.strokeStyle=e.c;k.stroke()}
+ if(cur&&cur.length){k.beginPath();cur.forEach((p,i)=>{const q=px(p);i?k.lineTo(q[0],q[1]):k.moveTo(q[0],q[1])});if(tool!=='poly'&&tool!=='free')k.closePath();k.strokeStyle='#fff';k.lineWidth=wd+3;k.stroke();k.strokeStyle=RED;k.lineWidth=wd;k.stroke();if(tool==='poly')cur.forEach((p,i)=>{const q=px(p);k.beginPath();k.arc(q[0],q[1],i?6:9,0,7);k.fillStyle=i?'#fff':RED;k.fill();k.lineWidth=2.5;k.strokeStyle=i?RED:'#fff';k.stroke()})}}
+const size=()=>{const r=$('stage').getBoundingClientRect();W=Math.round(r.width);H=Math.round(r.height);D=Math.min(3,devicePixelRatio||1);c.width=W*D;c.height=H*D;ask()};
+const clampV=()=>{v.z=Math.max(base==='img'?.2:3,Math.min(BASES[base].m,v.z));v.y=Math.max(0,Math.min(1,v.y))};
+const zoomAt=(a,b,d)=>{const p=un(a,b);v.z+=d;clampV();const q=un(a,b);v.x+=p[0]-q[0];v.y+=p[1]-q[1];ask()};
+function fit(bs){if(!bs.length)return;const b=bs.reduce((a,b)=>[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])]);v.x=(b[0]+b[2])/2;v.y=(b[1]+b[3])/2;v.z=Math.log2(Math.min((W-70)/Math.max(b[2]-b[0],1e-7),(H-70)/Math.max(b[3]-b[1],1e-7))/256);if(base!=='img')v.z=Math.min(v.z,17);clampV();ask()}
+const snap=()=>{hist.push([base==='img',JSON.stringify(list())]);if(hist.length>40)hist.shift()};
+function keep(){try{localStorage.setItem('mhd-v1',JSON.stringify({sh,w:$('w').value,dim:$('dim').checked,nm:$('nm').checked,ct:$('ct').checked,v:base==='img'?geoV:v,base:base==='img'?'road':base}))}catch(e){}}
+function area(s){if(base==='img'||s.line)return'';let t=0;for(const r of s.r){let a=0;for(let i=0,j=r.length-1;i<r.length;j=i++)a+=(LON(r[i][0])-LON(r[j][0]))*PI/180*(2+Math.sin(LAT(r[i][1])*PI/180)+Math.sin(LAT(r[j][1])*PI/180));a=Math.abs(a*6371.0088**2/2);t+=r.hole?-a:a}return 'حوالي '+(t>=10?Math.round(t).toLocaleString('en'):t.toFixed(2))+' كم²'}
+function ui(){const L=list(),u=$('list');$('n').textContent=L.length;$('empty').hidden=!!L.length;u.textContent='';
+ L.forEach(s=>{const li=document.createElement('li');if(s.id===sel)li.className='sel';li.innerHTML='<div class="top"><input type="color" aria-label="اللون"><input type="text" aria-label="اسم المنطقة"><button aria-label="حذف المنطقة">حذف</button></div><div class="sub"><span></span><button>اذهب إليها</button></div>';
+  const[co,na]=li.querySelectorAll('input'),[de,go]=li.querySelectorAll('button');co.value=s.c;na.value=s.n;li.querySelector('span').textContent=area(s)+(s.ed?(area(s)?'، ':'')+'اسحب النقاط للتعديل':'');
+  co.oninput=()=>{s.c=co.value;ask();keep()};na.oninput=()=>{s.n=na.value;ask();keep()};na.onfocus=()=>{sel=s.id;ask()};
+  de.onclick=()=>{snap();L.splice(L.indexOf(s),1);ui();ask()};go.onclick=()=>{sel=s.id;fit([bx(s)]);ui()};u.append(li)});keep()}
+function add(s){snap();s.id='s'+Date.now()+'_'+idn++;s.c=s.c||RED;list().push(s);sel=s.id;ui();ask();return s}
+function setTool(t){tool=t;cur=t?[]:null;document.querySelectorAll('#tools button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));c.className=t?'draw':'';$('cadd').setAttribute('aria-pressed',t==='cp');$('bar').className=t?'on':'';$('fin').hidden=$('bk').hidden=t!=='poly';
+ $('tip').textContent={poly:'اضغط على حدود المنطقة نقطة بعد نقطة',free:'اسحب إصبعك أو الماوس حول المنطقة',rect:'اسحب من زاوية إلى زاوية',circle:'اسحب من المركز للخارج',cp:'اضغط على مكان السيطرة بالخريطة'}[t]||'';if(t&&innerWidth<=760)mini(true);ask()}
+function done(){if(!tool)return;const t=tool,p=cur;if(!p||p.length<3){if(t==='poly')$('tip').textContent='تحتاج ثلاث نقاط على الأقل';else cur=[];ask();return}
+ const b=bx({r:[p]});if((b[2]-b[0])*S()<6&&(b[3]-b[1])*S()<6){cur=[];ask();return}
+ const s={r:[p],n:wantName||'منطقة '+(list().length+1),ed:t!=='free'&&t!=='circle'};wantName='';setTool(null);add(s);say('تم تحديد: '+s.n,'ok')}
+let wantName='';const mini=m=>{document.body.classList.toggle('min',m);$('tog').textContent=m?'فتح القائمة':'تصغير';$('tog').setAttribute('aria-expanded',!m);$('panel').scrollTop=0;size()};
+$('tog').onclick=()=>mini(!document.body.classList.contains('min'));
+const pt=new Map();let st=null,moved=0,lastTap=0;const loc=e=>{const r=c.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+c.onpointerdown=e=>{try{c.setPointerCapture(e.pointerId)}catch(_){}const q=loc(e);pt.set(e.pointerId,q);moved=0;if(pt.size===2){const[a,b]=[...pt.values()];st={k:'pinch',d:Math.hypot(a[0]-b[0],a[1]-b[1]),m:[(a[0]+b[0])/2,(a[1]+b[1])/2]};if(tool&&tool!=='poly'&&tool!=='cp')cur=[];moved=99;return}
+ if(tool&&tool!=='poly'&&tool!=='cp'){st={k:'draw',o:un(...q),s:q};cur=tool==='free'?[un(...q)]:[];return}
+ const s=list().find(s=>s.id===sel);if(s&&s.ed&&!tool){const i=s.r[0].findIndex(p=>{const a=px(p);return Math.hypot(a[0]-q[0],a[1]-q[1])<16});if(i>=0){snap();st={k:'vx',s,i};return}}st={k:'pan',q}};
+c.onpointermove=e=>{if(!pt.has(e.pointerId)||!st)return;const q=loc(e),p=pt.get(e.pointerId);moved+=Math.hypot(q[0]-p[0],q[1]-p[1]);pt.set(e.pointerId,q);
+ if(st.k==='pinch'&&pt.size>1){const[a,b]=[...pt.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]),m=[(a[0]+b[0])/2,(a[1]+b[1])/2];v.x-=(m[0]-st.m[0])/S();v.y-=(m[1]-st.m[1])/S();zoomAt(m[0],m[1],Math.log2(Math.max(d,1)/Math.max(st.d,1)));st.d=d;st.m=m}
+ else if(st.k==='pan'&&moved>5){v.x-=(q[0]-p[0])/S();v.y-=(q[1]-p[1])/S();clampV()}
+ else if(st.k==='vx')st.s.r[0][st.i]=un(...q);
+ else if(st.k==='draw'){if(tool==='free'){const l=px(cur[cur.length-1]);if(Math.hypot(l[0]-q[0],l[1]-q[1])>3)cur.push(un(...q))}else if(tool==='rect'){const a=st.o,b=un(...q);cur=[a,[b[0],a[1]],b,[a[0],b[1]]]}else{const r=Math.hypot(q[0]-st.s[0],q[1]-st.s[1])/S();cur=Array.from({length:72},(_,i)=>[st.o[0]+r*Math.cos(i*PI/36),st.o[1]+r*Math.sin(i*PI/36)])}}ask()};
+const up=e=>{if(!pt.has(e.pointerId))return;const q=loc(e);pt.delete(e.pointerId);const k=st&&st.k;if(k==='pinch'){if(pt.size){st={k:'pan'};moved=99}else st=null;keep();return}
+ if(k==='draw'){st=null;done();return}if(k==='vx'){st=null;ui();return}st=null;if(e.type==='pointercancel')return;
+ if(moved<8){const now=Date.now();if(tool==='cp'){const w=un(...q);setTool(null);csnap();const p={id:'m'+now,n:'',g:'',rd:'',nt:'',lat:+LAT(w[1]).toFixed(6),lon:+LON(w[0]).toFixed(6),s:'يدوي'};cp.push(p);csel=p.id;cui();cedit(p,1);ask();return}
+  if(!tool&&base!=='img'&&$('cs').checked){let bd=20,hit=null;for(const p of cp){const a=px([X(p.lon),Y(p.lat)]),d=Math.max(Math.abs(a[0]-q[0]),Math.abs(a[1]-q[1]));if(d<bd){bd=d;hit=p}}if(hit){csel=hit.id;cui();cedit(hit);ask();return}}if(tool==='poly'){const f=cur[0]&&px(cur[0]);if(cur.length>2&&Math.hypot(f[0]-q[0],f[1]-q[1])<18)done();else{cur.push(un(...q));$('tip').textContent=cur.length<3?'كمّل النقاط حول المنطقة':'اضغط النقطة الأولى أو إنهاء';ask()}}
+  else{const w=un(...q),h=[...list()].reverse().find(s=>{trace(g,s);return!s.line&&g.isPointInPath(q[0]*D,q[1]*D,'evenodd')});sel=h?h.id:null;if(now-lastTap<300)zoomAt(q[0],q[1],1);lastTap=now;ui();ask()}}else keep()};
+c.onpointerup=up;c.onpointercancel=up;c.addEventListener('wheel',e=>{e.preventDefault();const q=loc(e);zoomAt(q[0],q[1],-Math.max(-60,Math.min(60,e.deltaY*(e.deltaMode?20:1)))/160)},{passive:false});
+$('zi').onclick=()=>zoomAt(W/2,H/2,1);$('zo').onclick=()=>zoomAt(W/2,H/2,-1);$('fin').onclick=done;$('bk').onclick=()=>{cur.pop();ask()};$('can').onclick=()=>{wantName='';setTool(null)};
+const undo=()=>{const h=hist.pop();if(!h){say('ماكو شي ترجع له.');return}if(h[0]==='cp'){cp=JSON.parse(h[1]);csel=null;$('ce').hidden=true;cui();ask();return}if(h[0])imgSh=JSON.parse(h[1]);else{sh=JSON.parse(h[1]);fixHoles(sh)}ui();ask()};
+const fixHoles=a=>a.forEach(s=>(s.h||[]).forEach(i=>s.r[i]&&(s.r[i].hole=1)));
+$('undo').onclick=undo;addEventListener('keydown',e=>{if(/INPUT|SELECT/.test(e.target.tagName))return;if(e.key==='Escape')setTool(null);if(e.key==='Enter'&&tool==='poly'){e.preventDefault();done()}if((e.ctrlKey||e.metaKey)&&e.code==='KeyZ'){e.preventDefault();undo()}});
+$('clr').onclick=()=>{if(list().length)$('ask').hidden=false};$('no').onclick=()=>$('ask').hidden=true;const wipe=()=>{snap();list().length=0;sel=null;$('ask').hidden=true;ui();ask()};$('yes').onclick=wipe;
+$('tools').onclick=e=>{const t=e.target.dataset.t;if(t)setTool(tool===t?null:t)};
+function conv(j){const r=[],h=[];const ps=j.type==='Polygon'?[j.coordinates]:j.type==='MultiPolygon'?j.coordinates:null;const w=q=>q.map(p=>[X(p[0]),Y(p[1])]);
+ if(ps){ps.forEach(p=>p.forEach((q,i)=>{const a=w(q);if(a.length>3){const f=a[0],l=a[a.length-1];if(f[0]===l[0]&&f[1]===l[1])a.pop()}if(i){a.hole=1;h.push(r.length)}r.push(a)}));return{r,h}}
+ const ls=j.type==='LineString'?[j.coordinates]:j.type==='MultiLineString'?j.coordinates:null;return ls?{r:ls.map(w),line:1}:null}
+const mem=new Map();let next=0;async function osm(path){const u='https://nominatim.openstreetmap.org/'+path+'&format=jsonv2&polygon_geojson=1&polygon_threshold=0.0001&accept-language=ar';if(mem.has(u))return mem.get(u);const t=Math.max(0,next-Date.now());next=Date.now()+t+1100;if(t)await new Promise(r=>setTimeout(r,t));const r=await fetch(u);if(!r.ok)throw Error(r.status);const j=await r.json();mem.set(u,j);return j}
+const isA=o=>o.geojson&&/Polygon/.test(o.geojson.type),isL=o=>o.geojson&&/LineString/.test(o.geojson.type);
+function place(o,n){const s=conv(o.geojson);s.n=n;return add(s)}
+async function find(n){if(/^(إقليم|اقليم)?\s*(كردستان|كوردستان)(\s*العراق)?$/.test(n)){try{const r=await osm('lookup?osm_ids=R5392650');if(r[0]&&isA(r[0]))return{o:r[0],rest:[]}}catch(e){}}
+ const a=await osm('search?limit=8&q='+encodeURIComponent(n)+($('iq').checked?'&countrycodes=iq':''));const good=a.filter(o=>isA(o)||isL(o));const o=good.find(isA)||good[0];return{o,rest:good.filter(x=>x!==o),pt:a[0]}}
+let busy=0;async function run(raw){if(busy)return;let q=raw.trim();if(!q){say('اكتب اسم المنطقة أول.','bad');return}
+ if(base==='img'){say('البحث بالاسم يشتغل على الخريطة، مو على صورتك. اختر شوارع أو قمر صناعي.','bad');return}
+ const d=q.match(/^(?:امسح|إمسح|احذف|إحذف|شيل)\s+(.+)$/);if(d){const t=d[1].trim();if(/^(الكل|كل)/.test(t)){if(list().length)$('ask').hidden=false;return}const i=sh.findIndex(s=>s.n.includes(t));if(i<0)say('ماكو منطقة محددة بهذا الاسم: '+t,'bad');else{snap();sh.splice(i,1);ui();ask();say('تم حذف: '+t,'ok')}return}
+ q=q.replace(/^(?:(?:اريد|أريد|ممكن)\s+)?(?:(?:حدّد|حددلي|حدد|تحدد|اشر|أشر|علم|ارسم)\s+)(?:لي\s+)?(?:على\s+)?(?:(?:كل\s+)?حدود\s+)?/,'');
+ const cm=q.match(/^(?:كل\s+)?(?:السيطرات|سيطرات)$/);if(cm){if(!cp.length)await cget();if(cp.length){$('cs').checked=true;fit([cbox(cp)]);say('السيطرات الظاهرة: '+cp.length,'ok')}return}
+ if(/^(?:ال)?سيطرة\s+\S/.test(q)){const m=cfind(q);if(m.length){$('cq').value=q;cgo(m[0]);say('تم تحديد: '+m[0].n+(m.length>1?' (لقيت '+m.length+'، شوف القائمة)':''),'ok');return}say(cp.length?'هذه السيطرة مو موجودة بالجدول. ضيفها يدوياً من قسم السيطرات.':'جدول السيطرات فارغ. اضغط جلب السيطرات أول.','bad');return}
+ const names=q.split(/[،,;؛\n+]+|\s+و\s+/).map(x=>x.trim()).filter(Boolean).slice(0,10),ok=[],no=[];busy=1;setTool(null);$('alts').textContent='';let p=null;
+ try{for(const n of names){say('جاري البحث عن: '+n+'…');const r=await find(n);if(r.o){ok.push(place(r.o,n.replace(/^محافظة\s+/,'')));if(names.length===1&&r.rest.length)alts(r.rest,n)}else{no.push(n);p=p||r.pt&&{n,...r.pt}}}
+  if(ok.length){fit(ok.map(bx));sel=ok[ok.length-1].id;ui()}
+  if(no.length){if(p){if(!ok.length){v.x=X(+p.lon);v.y=Y(+p.lat);v.z=15;clampV()}wantName=p.n;say('لقيت مكان «'+p.n+'» بس ماكو حدود جاهزة إله. ارسم حدوده بإيدك وراح ينحفظ باسمه.','bad');if(!ok.length)setTool('poly')}else say('ما لقيت: '+no.join('، ')+'. جرب اسم ثاني، أو ضيف اسم المحافظة وياه.','bad')}
+  else say('تم تحديد: '+ok.map(s=>s.n).join('، '),'ok');if(ok.length&&innerWidth<=760){mini(true);fit(ok.map(bx))}
+ }catch(e){say(/^(403|429)$/.test(e.message)?'خدمة البحث رفضت الطلب مؤقتاً. انتظر شوية وحاول، أو ارسم المنطقة بإيدك.':'تعذر الوصول إلى خدمة البحث. تأكد من الإنترنت وافتح الملف بمتصفح، أو ارسم المنطقة بإيدك.','bad')}busy=0}
+function alts(a,n){const h=document.createElement('p');h.className='hint';h.textContent='مو هي المنطقة المطلوبة؟ اختر غيرها:';$('alts').append(h);a.slice(0,4).forEach(o=>{const b=document.createElement('button');b.textContent=o.display_name||o.name;b.onclick=()=>{const L=list(),i=L.findIndex(s=>s.id===lastId);if(i>=0)L.splice(i,1);const s=place(o,o.name||n);lastId=s.id;fit([bx(s)])};$('alts').append(b)});lastId=list()[list().length-1].id}let lastId='';
+$('f').onsubmit=e=>{e.preventDefault();$('q').blur();run($('q').value)};
+$('pre').append(new Option('إقليم كردستان','إقليم كردستان'),...GOV.map(x=>new Option('محافظة '+x,'محافظة '+x)));$('pre').onchange=e=>{const x=e.target.value;if(x){$('q').value=x;run(x)}e.target.value=''};
+function setBase(b){if(b==='img'&&!pic){$('img').click();return}if(b==='img'&&base!=='img'){geoV={...v}}const was=base;base=b;if(b==='img'){const m=Math.max(pic.width,pic.height);fit([[0,0,pic.width/m,pic.height/m]]);$('net').hidden=true}else if(was==='img'&&geoV)v={...geoV};clampV();setTool(null);sel=null;
+ document.querySelectorAll('#bases button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.b===b));$('att').innerHTML=b==='img'?'':BASES[b].a+(b==='osm'?'':' | '+OSA);$('att').hidden=b==='img';ui();ask()}
+$('bases').innerHTML=Object.entries(BASES).map(([k,b])=>`<button data-b="${k}" aria-pressed="false">${b.t}</button>`).join('');$('bases').onclick=e=>{const b=e.target.dataset.b;if(b==='img'&&base==='img'){$('img').click();return}if(b)setBase(b)};
+$('img').onchange=e=>{const f=e.target.files[0];if(!f)return;const i=new Image;i.onload=()=>{pic=i;imgSh=[];hist=hist.filter(h=>h[0]!==true);if(base==='img')base='road';setBase('img');say('انفتحت الصورة. حدد عليها بأدوات التحديد اليدوي.','ok')};i.onerror=()=>say('ما انفتحت الصورة. جرب صيغة PNG أو JPG.','bad');i.src=URL.createObjectURL(f);e.target.value=''};
+['w','dim','nm','ct'].forEach(i=>$(i).oninput=()=>{ask();keep()});
+const save=(b,n)=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),9e3)};
+$('png').onclick=()=>{const d=Math.max(2,Math.min(3,2600/W)),o=document.createElement('canvas'),t=$('ti').value.trim(),h=t?58:0;o.width=W*d;o.height=(H+h)*d;const m=document.createElement('canvas');m.width=W*d;m.height=H*d;paint(m.getContext('2d'),d,1);const k=o.getContext('2d');k.drawImage(m,0,h*d);k.setTransform(d,0,0,d,0,0);if(t){k.fillStyle='#17357f';k.fillRect(0,0,W,h);let z=26;k.font=`700 ${z}px "Segoe UI",Tahoma,"DejaVu Sans"`;while(z>12&&k.measureText(t).width>W-30)k.font=`700 ${--z}px "Segoe UI",Tahoma,"DejaVu Sans"`;k.textAlign='center';k.textBaseline='middle';k.fillStyle='#fff';k.fillText(t,W/2,h/2)}
+ if(base!=='img'){const a=$('att').textContent;k.font='11px Arial';k.direction='ltr';const w=k.measureText(a).width+12;k.fillStyle='rgba(255,255,255,.85)';k.fillRect(0,H+h-18,w,18);k.fillStyle='#333';k.textAlign='left';k.textBaseline='middle';k.fillText(a,6,H+h-9)}
+ try{o.toBlob(b=>{if(b){save(b,'خريطة المناطق.png');say('انحفظت الصورة بمجلد التنزيلات.','ok')}else say('ما انحفظت الصورة. خذ لقطة شاشة.','bad')},'image/png')}catch(e){say('المتصفح منع حفظ الصورة. خذ لقطة شاشة بدالها.','bad')}};
+$('sv').onclick=()=>{if(base==='img'||!sh.length){say(base==='img'?'حفظ الملف يشتغل على الخريطة بس. احفظها صورة.':'ماكو مناطق حتى تنحفظ.','bad');return}const back=r=>{const a=r.map(p=>[+LON(p[0]).toFixed(6),+LAT(p[1]).toFixed(6)]);return a};
+ save(new Blob([JSON.stringify({type:'FeatureCollection',features:sh.map(s=>{let m=[];if(s.line)return{type:'Feature',properties:{name:s.n,color:s.c},geometry:{type:'MultiLineString',coordinates:s.r.map(back)}};s.r.forEach(r=>{const a=back(r);a.push(a[0]);if(r.hole&&m.length)m[m.length-1].push(a);else m.push([a])});return{type:'Feature',properties:{name:s.n,color:s.c,edit:!!s.ed},geometry:{type:'MultiPolygon',coordinates:m}}})})],{type:'application/json'}),'مناطق.geojson')};
+$('ld').onclick=()=>$('jf').click();$('jf').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const j=JSON.parse(await f.text());if(base==='img')setBase('road');const a=[];for(const x of j.features||[j]){const s=x.geometry&&conv(x.geometry);if(s&&s.r.length){const p=x.properties||{};s.n=String(p.name||'منطقة');s.c=/^#[0-9a-f]{6}$/i.test(p.color)?p.color:RED;s.ed=!!p.edit&&s.r.length===1;a.push(add(s))}}if(!a.length)throw 0;fit(a.map(bx));say('انفتحت '+a.length+' منطقة.','ok')}catch(_){say('هذا الملف ما بيه مناطق مفهومة.','bad')}};
+
+const csnap=()=>{hist.push(['cp',JSON.stringify(cp)]);if(hist.length>40)hist.shift()},csay=(t,k)=>{$('cm').textContent=t||'';$('cm').className=k||''};
+const nz=t=>String(t||'').toLowerCase().replace(/[\u064b-\u0652\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/[ىی]/g,'ي').replace(/ک/g,'ك').replace(/\s+/g,' ').trim();
+const cfind=q=>{const t=nz(q).replace(/(^| )(ال)?سيطره( |$)/g,' ').trim().split(' ').filter(Boolean);if(!t.length)return cp;const f=p=>nz([p.n,p.alt,p.g,p.rd,p.nt].join(' '));const n=x=>nz(x.n);return cp.filter(p=>{const s=f(p);return t.every(w=>s.includes(w)||(w.startsWith('ال')&&w.length>4&&s.includes(w.slice(2))))}).sort((a,b)=>n(b).includes(t[0])-n(a).includes(t[0]))};
+const cbox=a=>bx({r:[a.map(p=>[X(p.lon),Y(p.lat)])]});
+const ckeep=()=>{try{localStorage.setItem('mhd-cp',JSON.stringify(cp))}catch(e){csay('مساحة التخزين ممتلئة. صدّر الجدول حتى ما يضيع.','bad')}};
+function cui(){$('cn').textContent=cp.length;const q=$('cq').value.trim(),m=q?cfind(q):csel?cp.filter(p=>p.id===csel):[],u=$('cl');u.textContent='';m.slice(0,40).forEach(p=>{const li=document.createElement('li'),b=document.createElement('button'),d=document.createElement('span'),s=document.createElement('small');b.type='button';d.textContent=p.n||'سيطرة بدون اسم';s.textContent=[p.g,p.rd,p.lat.toFixed(5)+', '+p.lon.toFixed(5)].filter(Boolean).join('، ');d.append(s);b.append(d);if(p.id===csel)b.className='on';b.onclick=()=>cgo(p);li.append(b);u.append(li)});
+ if(q&&!m.length){const li=document.createElement('li');li.className='hint';li.textContent=cp.length?'ماكو سيطرة بهذا الاسم بالجدول.':'الجدول فارغ. اجلب السيطرات أو استورد جدولك.';u.append(li)}else if(m.length>40){const li=document.createElement('li');li.className='hint';li.textContent='ظاهر أول 40 من '+m.length+'. اكتب اسم أدق.';u.append(li)}ckeep()}
+function cgo(p){if(base==='img')setBase('road');csel=p.id;$('cs').checked=true;v.x=X(p.lon);v.y=Y(p.lat);v.z=15;clampV();cui();cedit(p);ask();keep();if(innerWidth<=760)mini(true)}
+function cedit(p,isNew){const f=$('ce');f.hidden=false;f.innerHTML='<b></b><input type="text" data-k="n" placeholder="اسم السيطرة" aria-label="اسم السيطرة"><input type="text" data-k="g" placeholder="المحافظة" aria-label="المحافظة"><input type="text" data-k="rd" placeholder="الطريق" aria-label="الطريق"><input type="text" data-k="nt" placeholder="ملاحظات" aria-label="ملاحظات"><div class="row"><button class="go" style="flex:1!important">حفظ</button><button type="button" data-d>حذف</button><button type="button" data-x>إغلاق</button></div>';
+ f.querySelector('b').textContent=(isNew?'سيطرة جديدة: ':'المصدر: '+p.s+'، ')+p.lat.toFixed(5)+', '+p.lon.toFixed(5);const i=[...f.querySelectorAll('input')];i.forEach(x=>x.value=p[x.dataset.k]||'');
+ f.onsubmit=e=>{e.preventDefault();csnap();i.forEach(x=>p[x.dataset.k]=x.value.trim());p.ed=1;f.hidden=true;cui();ask();csay('انحفظت: '+(p.n||'سيطرة بدون اسم'),'ok')};f.querySelector('[data-d]').onclick=()=>{csnap();cp=cp.filter(x=>x.id!==p.id);csel=null;f.hidden=true;cui();ask();csay('انحذفت. زر تراجع يرجعها.','ok')};f.querySelector('[data-x]').onclick=()=>{f.hidden=true};
+ if(isNew){if(innerWidth<=760)mini(false);f.scrollIntoView({block:'center'});i[0].focus()}}
+async function cget(){if(gotCp)return;gotCp=1;$('cget').disabled=true;csay('جاري جلب السيطرات… ممكن تاخذ دقيقة.');
+ const q='[out:json][timeout:90];area["ISO3166-1"="IQ"][admin_level=2]->.a;(nwr["military"="checkpoint"](area.a);nwr["police"="checkpoint"](area.a);nwr["amenity"="checkpoint"](area.a);nwr["barrier"="checkpoint"](area.a);nwr["name"~"سيطرة|نقطة تفتيش|[Cc]heckpoint|بازگە"](area.a);nwr["name:ar"~"سيطرة|نقطة تفتيش"](area.a););out center tags;';let j=null;
+ for(const u of['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter']){try{const r=await fetch(u,{method:'POST',body:new URLSearchParams({data:q})});if(!r.ok)continue;const d=await r.json();if(d.remark&&!d.elements.length)continue;j=d;break}catch(e){}}
+ gotCp=0;$('cget').disabled=false;if(!j){csay('خدمة البيانات مشغولة أو الإنترنت مقطوع. حاول بعد دقيقتين، أو استورد جدولك.','bad');return}
+ csnap();const old=new Map(cp.map(p=>[p.id,p]));let n=0;for(const o of j.elements){const t=o.tags||{},la=o.lat??o.center?.lat,lo=o.lon??o.center?.lon;if(la==null||t.highway==='bus_stop')continue;const id='o'+o.type[0]+o.id,e=old.get(id);if(e&&e.ed)continue;if(!e&&cp.some(p=>Math.abs(p.lat-la)<2e-5&&Math.abs(p.lon-lo)<2e-5))continue;const p={id,n:t['name:ar']||t.name||t['name:en']||'',alt:[t.name,t['name:en'],t['name:ku'],t['name:ckb'],t.alt_name].filter(Boolean).join(' '),g:t['addr:state']||'',rd:t['addr:street']||t.ref||'',nt:t.description||'',lat:+la.toFixed(6),lon:+lo.toFixed(6),s:'OpenStreetMap'};if(e)Object.assign(e,p);else{cp.push(p);n++}}
+ $('cs').checked=true;cui();if(cp.length){if(base==='img')setBase('road');fit([cbox(cp)])}const un_=cp.filter(p=>!p.n).length;csay(cp.length?'المجموع '+cp.length+' سيطرة، الجديد منها '+n+(un_?'، وبدون اسم '+un_:'')+'. هذه المسجلة بالخريطة المفتوحة بس، مو كل سيطرات العراق.':'ماكو سيطرات مسجلة بالخريطة المفتوحة.',cp.length?'ok':'bad')}
+$('cget').onclick=cget;$('cq').oninput=()=>cui();$('cq').onkeydown=e=>{if(e.key==='Enter'){const m=cfind($('cq').value);if($('cq').value.trim()&&m.length)cgo(m[0])}};$('cs').onchange=ask;
+$('cadd').onclick=()=>{if(base==='img')setBase('road');setTool(tool==='cp'?null:'cp')};$('cimp').onclick=()=>$('cf').click();
+$('cclr').onclick=()=>{if(cp.length)$('cask').hidden=false};$('cno').onclick=()=>$('cask').hidden=true;$('cyes').onclick=()=>{csnap();cp=[];csel=null;$('cask').hidden=$('ce').hidden=true;cui();ask();csay('انحذف الجدول. زر تراجع يرجعه.','ok')};
+$('cexp').onclick=()=>{const z=x=>{x=String(x??'');if(/^[=+@\t-]/.test(x)&&isNaN(x))x="'"+x;return'"'+x.replace(/"/g,'""')+'"'},l=[['الاسم','المحافظة','الطريق','خط العرض','خط الطول','ملاحظات','المصدر'],...cp.map(p=>[p.n,p.g,p.rd,p.lat,p.lon,p.nt,p.s])];save(new Blob(['\ufeff'+l.map(r=>r.map(z).join(',')).join('\r\n')],{type:'text/csv'}),'جدول السيطرات.csv');csay(cp.length?'انحفظ الجدول، ينفتح ببرنامج Excel.':'انحفظ جدول فارغ. عبّيه بالأسماء والإحداثيات واستورده.','ok')};
+function rows(t){const h=t.split(/\r?\n/,1)[0],d=['\t',';',','].sort((a,b)=>h.split(b).length-h.split(a).length)[0],R=[];let r=[],f='',q=0;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=0}else f+=c}else if(c==='"'&&!f)q=1;else if(c===d){r.push(f);f=''}else if(c==='\n'){r.push(f.replace(/\r$/,''));R.push(r);r=[];f=''}else f+=c}if(f||r.length){r.push(f);R.push(r)}return R.filter(r=>r.some(x=>x.trim()))}
+$('cf').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const b=await f.arrayBuffer();let t;try{t=new TextDecoder('utf-8',{fatal:true}).decode(b)}catch(_){t=new TextDecoder('windows-1256').decode(b)}
+ const R=rows(t.replace(/^\ufeff/,'')),H=(R.shift()||[]).map(nz),ix=(...w)=>H.findIndex(h=>w.some(x=>h.includes(x))),I={n:ix('الاسم','اسم','name','سيطره'),g:ix('محافظه','gov'),rd:ix('طريق','road'),lat:ix('عرض','lat'),lon:ix('طول','lon','lng'),nt:ix('ملاحظ','note')};
+ if(I.lat<0||I.lon<0){csay('الجدول يحتاج عمود «خط العرض» وعمود «خط الطول». صدّر جدول من هنا وشوف ترتيبه.','bad');return}
+ const num=x=>parseFloat(String(x||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace('٫','.').replace(/^(-?\d+),(\d+)$/,'$1.$2'));csnap();const a=[];let bad=0,dup=0;R.forEach((r,i)=>{const la=num(r[I.lat]),lo=num(r[I.lon]);if(!(la>=28.5&&la<=38&&lo>=38&&lo<=49.5)){bad++;return}const g=k=>I[k]<0?'':(r[I[k]]||'').trim().replace(/^'(?=[=+@-])/,''),n=g('n');if(cp.some(p=>nz(p.n)===nz(n)&&Math.abs(p.lat-la)<2e-5&&Math.abs(p.lon-lo)<2e-5)){dup++;return}const p={id:'c'+Date.now()+'_'+i,n,g:g('g'),rd:g('rd'),nt:g('nt'),lat:la,lon:lo,s:'جدول مستورد'};cp.push(p);a.push(p)});
+ cui();if(a.length){if(base==='img')setBase('road');$('cs').checked=true;fit([cbox(a)])}csay('انضافت '+a.length+' سيطرة'+(dup?'، ومكررة '+dup:'')+(bad?'، وانتركت '+bad+' لأن إحداثياتها ناقصة أو خارج العراق':'')+'.',a.length||dup?'ok':'bad')};
+try{const a=JSON.parse(localStorage.getItem('mhd-cp'));if(Array.isArray(a))cp=a.filter(p=>isFinite(p.lat)&&isFinite(p.lon))}catch(e){}cui();
+try{const s=JSON.parse(localStorage.getItem('mhd-v1'));if(s&&Array.isArray(s.sh)){sh=s.sh;fixHoles(sh);if(s.v)v=s.v;$('w').value=s.w;$('dim').checked=s.dim;$('nm').checked=s.nm;$('ct').checked=s.ct;if(BASES[s.base])base=s.base}}catch(e){}
+const ro=new ResizeObserver(size);ro.observe($('stage'));size();setBase(base);
+}
+</script></body></html>
